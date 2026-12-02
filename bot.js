@@ -31,7 +31,7 @@ const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 // Una reserva pendiente ("¿te la agendo?") caduca a los 30 minutos.
 const TTL_PENDING_MS = 30 * 60 * 1000;
 
-const MODELO = 'openai/gpt-oss-120b';
+const { MODELO } = require('./llm');
 
 function dormir(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
@@ -1221,18 +1221,9 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
                 return;
             }
 
-            const mensajes = [
-                { role: 'system', content: agenteDueno.construirPromptDueno({ empresa: cfg.empresa, rol, zona, conv }) },
-                ...conv.mensajes.map(m => ({ role: m.role, content: m.content }))
-            ];
-
-            const response = await llamarGroq({
-                model: MODELO,
-                messages: mensajes,
-                tools: agenteDueno.TOOLS_DUENO,
-                tool_choice: 'auto',
-                temperature: 0.3
-            });
+            const response = await llamarGroq(
+                agenteDueno.construirPeticionDueno({ empresa: cfg.empresa, rol, zona, conv, modelo: MODELO })
+            );
 
             const salida = response.choices[0].message;
             const toolCall = salida.tool_calls?.[0];

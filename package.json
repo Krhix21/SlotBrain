@@ -5,7 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "crear-usuario": "node scripts/crear-usuario.js"
+    "crear-usuario": "node scripts/crear-usuario.js",
+    "test": "node --test test/*.test.js",
+    "eval:dueno": "node evals/dueno/run.js"
   },
   "engines": {
     "node": ">=18"

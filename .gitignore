@@ -11,3 +11,6 @@ node_modules/
 __pycache__/
 modal/salida_voz_*.ogg
 modal/WhatsApp Audio*.ogg
+
+# Resultados de evals (cada corrida genera un JSON)
+evals/resultados/
