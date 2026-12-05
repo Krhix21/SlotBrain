@@ -179,6 +179,23 @@
            disparan el mínimo de la pista 1fr y desbordan el modal. */
         .modal-box [style*="grid-template-columns"] > * { min-width: 0; }
 
+        /* ── Modo claro ──
+           El panel usa estilos inline oscuros por todas partes; en vez de
+           duplicar cada color, se invierte la pantalla completa y se
+           re-invierte lo que debe verse en su color real (imágenes, logos
+           y el input de color). Se activa con html.modo-claro. */
+        html.modo-claro { filter: invert(1) hue-rotate(180deg); }
+        html.modo-claro img,
+        html.modo-claro svg,
+        html.modo-claro video,
+        html.modo-claro input[type="color"] { filter: invert(1) hue-rotate(180deg); }
+        .btn-tema {
+            background: rgba(255,255,255,0.05); border: 1px solid #2a2a35; color: #9ca3af;
+            width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 0.8rem;
+            display: inline-flex; align-items: center; justify-content: center; transition: color 0.15s;
+        }
+        .btn-tema:hover { color: var(--brand-text); border-color: #3a3a4a; }
+
         /* ══ RESPONSIVE MÓVIL ══════════════════════════════════════════
            El panel usa estilos inline por todas partes (histórico del
            proyecto), así que las reglas de móvil van con !important a
@@ -290,6 +307,11 @@
             #dashboard .sec-head .btn-gold { justify-content: center; }
         }
     </style>
+    <script>
+        // Tema antes del primer paint: evita ver el modo contrario un
+        // instante al cargar con preferencia guardada.
+        try { if (localStorage.getItem('adminTema') === 'claro') document.documentElement.classList.add('modo-claro'); } catch {}
+    </script>
 </head>
 <body style="background:#0a0a0b; color:#f0f0f0; min-height:100vh;">
 
@@ -330,6 +352,9 @@
      LOGIN SCREEN
 ════════════════════════════════════════════ -->
 <div id="loginScreen" class="login-bg" style="display:none; min-height:100vh; align-items:center; justify-content:center; padding:1rem; position:relative; overflow:hidden;">
+    <button onclick="alternarTema()" class="btn-tema" title="Cambiar tema claro/oscuro" style="position:absolute; top:calc(0.9rem + env(safe-area-inset-top)); right:0.9rem; z-index:5;">
+        <i data-icono-tema class="fas fa-sun"></i>
+    </button>
     <div aria-hidden="true" style="position:absolute; border-radius:50%; filter:blur(90px); opacity:.3; pointer-events:none; width:420px; height:420px; background:#d97706; top:-120px; left:-100px;"></div>
     <div aria-hidden="true" style="position:absolute; border-radius:50%; filter:blur(90px); opacity:.28; pointer-events:none; width:340px; height:340px; background:#f59e0b; bottom:-100px; right:-90px;"></div>
 
@@ -411,6 +436,9 @@
         </button>
         <h1 id="topbarTitulo">Panel</h1>
         <span style="flex:1;"></span>
+        <button onclick="alternarTema()" class="btn-tema" title="Cambiar tema claro/oscuro" style="width:30px; height:30px;">
+            <i data-icono-tema class="fas fa-sun"></i>
+        </button>
         <div style="width:30px; height:28px; border-radius:8px; background:linear-gradient(135deg,var(--brand),var(--brand-2)); display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden;">
             <svg aria-hidden="true" style="width:17px; height:16px;"><use href="#sbLogoInk"/></svg>
         </div>
@@ -482,6 +510,9 @@
                     </div>
                     <span id="sidebarUser" style="font-size:0.8rem; font-weight:500; color:#d1d5db;">Admin</span>
                 </div>
+                <button onclick="alternarTema()" class="btn-tema" title="Cambiar tema claro/oscuro">
+                    <i data-icono-tema class="fas fa-sun"></i>
+                </button>
                 <button onclick="doLogout()" title="Cerrar sesión"
                     style="background:none; border:none; cursor:pointer; color:#4b5563; font-size:0.85rem; padding:6px; border-radius:6px; transition:color 0.15s;"
                     onmouseover="this.style.color='#ef4444'" onmouseout="this.style.color='#4b5563'">
@@ -3838,6 +3869,30 @@ function showToast(msg, type = 'success') {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.style.display = 'none', 3500);
 }
+
+// ─────────────────────────────────────────────
+// TEMA CLARO / OSCURO
+// El modo claro se logra invirtiendo toda la pantalla (el panel usa
+// estilos inline oscuros imposibles de sobreescribir uno a uno); lo que
+// debe verse en su color real (imágenes, logos, input de color) se
+// re-invierte con la misma regla CSS. La preferencia vive en
+// localStorage y el head la aplica antes del primer paint.
+// ─────────────────────────────────────────────
+function alternarTema() {
+    const claro = document.documentElement.classList.toggle('modo-claro');
+    try { localStorage.setItem('adminTema', claro ? 'claro' : 'oscuro'); } catch {}
+    actualizarIconoTema();
+}
+
+function actualizarIconoTema() {
+    // El icono muestra lo que pasa al pulsar: en oscuro un sol
+    // ("pasar a claro") y en claro una luna ("pasar a oscuro").
+    const claro = document.documentElement.classList.contains('modo-claro');
+    document.querySelectorAll('[data-icono-tema]').forEach(i => {
+        i.className = claro ? 'fas fa-moon' : 'fas fa-sun';
+    });
+}
+actualizarIconoTema();
 
 function escHtml(str) {
     if (!str) return '';
