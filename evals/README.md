@@ -10,6 +10,7 @@ WhatsApp.
 | `modelo-dueno/` | ¿El modelo elige la tool y los argumentos correctos en modo dueño? 20 casos | Sí | No | `npm run eval:modelo-dueno -- --repetir 3` |
 | `conversacion/cliente.js` | Conversaciones completas de clientes (agendar, mover, cancelar, lista de espera) + juez de naturalidad | Sí | Real, empresa de PRUEBA (limpia al final) | `npm run eval:conversacion-cliente -- --sin-juez` |
 | `conversacion/dueno.js` | Conversaciones completas del dueño y trabajador, verificando la base: doble confirmación, contexto, permisos, citas sin confirmar (aviso al profesional → liberar → lista de espera) | Sí | Real, empresa de PRUEBA (limpia al final) | `npm run eval:conversacion-dueno` |
+| `conversacion/escalamiento.js` | Paso a una persona: el modelo entiende la intención (sí "pásame con alguien", no "precio por persona"), aviso al dueño con el número, el bot no se calla, sin doble aviso | Sí | Real, empresa de PRUEBA (limpia al final) | `npm run eval:escalamiento` |
 | `servidor/login-e2e.js` | Bloqueo tras 5 logins fallidos contra el servidor | No | Real | servidor corriendo + `npm run eval:login-e2e -- <puerto>` |
 
 Los resultados se guardan en `evals/resultados/` (ignorado por git).
