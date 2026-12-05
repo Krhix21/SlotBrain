@@ -1979,7 +1979,9 @@ function setupAdminRoutes(app) {
         res.json({
             por_defecto: llm.PROVEEDOR,
             disponibles: llm.disponibles(),
-            modelos: { claude: llm.modeloDe('claude'), gemini: llm.modeloDe('gemini'), groq: llm.modeloDe('groq') }
+            modelos: { claude: llm.modeloDe('claude'), gemini: llm.modeloDe('gemini'), groq: llm.modeloDe('groq') },
+            respaldo: llm.respaldoPara(llm.PROVEEDOR),
+            en_respaldo: llm.estadoRespaldo()
         });
     });
     app.get('/api/admin/usuarios', requireAuth, getUsuarios);

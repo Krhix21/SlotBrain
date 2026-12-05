@@ -133,6 +133,15 @@ superadmin abre **Empresas → editar → "Modelo de IA del agente"** y elige
 esa empresa. Si el proveedor elegido no tiene clave en el servidor, el agente
 usa el de por defecto (no se cae).
 
+**Respaldo automático:** si Claude falla (sin saldo, límite, caída o sin red),
+ese mismo mensaje lo responde Groq y el cliente no nota nada. Si la falla es
+por saldo o por la clave, Claude se salta 15 minutos y luego se reintenta solo;
+el panel lo muestra en "Modelo de IA del agente". `LLM_RESPALDO=ninguno` lo apaga.
+
+**Sin cobros de más:** la API de Claude es prepago. Con **Auto reload apagado**
+(Console → Settings → Billing) nunca cobra más de los créditos cargados; al
+agotarse, responde Groq. Recomendado además un límite de gasto en el workspace.
+
 ### Variables de entorno
 
 | Variable | Para qué |

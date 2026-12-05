@@ -1173,6 +1173,13 @@ async function prepararSelectorLlm(valor) {
         const res = await apiFetch('GET', '/api/admin/llm');
         if (!res.ok) return;
         const info = await res.json();
+        const nota = document.getElementById('empLlmNota');
+        if (nota) {
+            const pausa = (info.en_respaldo || [])[0];
+            nota.textContent = pausa
+                ? `⚠️ ${pausa.proveedor} sin saldo o con la clave inválida: está respondiendo ${pausa.respaldo} hasta las ${new Date(pausa.hasta).toLocaleTimeString()}.`
+                : `Se aplica al siguiente mensaje, sin redesplegar.${info.respaldo ? ` Si el modelo falla, responde ${info.respaldo}.` : ''}`;
+        }
         for (const opt of sel.options) {
             if (!opt.value) {
                 opt.textContent = `Por defecto del servidor (${info.por_defecto})`;

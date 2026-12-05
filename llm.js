@@ -28,6 +28,10 @@
 //                   openai/gpt-oss-120b (Groq).
 //   LLM_ESFUERZO    solo Claude: low | medium | high (default low: respuestas
 //                   cortas y rápidas para WhatsApp).
+//   LLM_RESPALDO    proveedor de respaldo si el principal falla (sin saldo,
+//                   límite, caída, sin red). Default 'groq'; 'ninguno' lo apaga.
+//                   Si la falla es de saldo o de clave, el principal se salta
+//                   15 minutos y luego se reintenta solo.
 // ============================================================
 
 const PROVEEDOR = (process.env.LLM_PROVEEDOR
@@ -202,11 +206,73 @@ function crearClienteLLM(opciones = {}, proveedor = PROVEEDOR) {
     return new Groq({ apiKey: apiKeyDe('groq'), ...opciones });
 }
 
-const clientes = new Map();
-/** Cliente reutilizable por proveedor (para el agente en producción). */
+// ── Respaldo automático ────────────────────────────────────────
+
+const PAUSA_SIN_SALDO_MS = 15 * 60 * 1000;
+const pausados = new Map(); // proveedor -> ms hasta el que no se usa
+const clientesBase = new Map();
+
+function clienteBase(proveedor) {
+    if (!clientesBase.has(proveedor)) clientesBase.set(proveedor, crearClienteLLM({}, proveedor));
+    return clientesBase.get(proveedor);
+}
+
+/** Proveedor de respaldo para `proveedor`, o null si no hay (o está apagado). */
+function respaldoPara(proveedor) {
+    const r = (process.env.LLM_RESPALDO || 'groq').trim().toLowerCase();
+    if (r === 'ninguno' || r === proveedor || !PROVEEDORES.includes(r) || !apiKeyDe(r)) return null;
+    return r;
+}
+
+/** Sin saldo / sin cupo / clave inválida: no tiene sentido reintentar enseguida. */
+function esFaltaDeSaldo(error) {
+    const status = error?.status;
+    const texto = String(error?.message || '') + ' ' + JSON.stringify(error?.error || '');
+    return [401, 402, 403].includes(status)
+        || /credit balance|billing|insufficient|quota|spend(ing)? limit|payment/i.test(texto);
+}
+
+function estadoRespaldo() {
+    const ahora = Date.now();
+    return [...pausados.entries()]
+        .filter(([, hasta]) => hasta > ahora)
+        .map(([proveedor, hasta]) => ({ proveedor, hasta: new Date(hasta).toISOString(), respaldo: respaldoPara(proveedor) }));
+}
+
+/**
+ * Cliente del proveedor con respaldo: si el principal falla, el mismo mensaje
+ * lo responde el respaldo (con su propio modelo). Así un cliente nunca recibe
+ * "problemas técnicos" porque se acabó el saldo de Claude.
+ */
 function clienteDe(proveedor = PROVEEDOR) {
-    if (!clientes.has(proveedor)) clientes.set(proveedor, crearClienteLLM({}, proveedor));
-    return clientes.get(proveedor);
+    const principal = clienteBase(proveedor);
+    return {
+        chat: {
+            completions: {
+                async create(params) {
+                    const respaldo = respaldoPara(proveedor);
+                    const usarRespaldo = () => clienteBase(respaldo).chat.completions
+                        .create({ ...params, model: modeloDe(respaldo) });
+
+                    if (respaldo && (pausados.get(proveedor) || 0) > Date.now()) return usarRespaldo();
+                    try {
+                        return await principal.chat.completions.create(params);
+                    } catch (error) {
+                        if (!respaldo) throw error;
+                        const motivo = error?.status || error?.code || 'sin conexión';
+                        if (esFaltaDeSaldo(error)) {
+                            pausados.set(proveedor, Date.now() + PAUSA_SIN_SALDO_MS);
+                            console.error(`🚨 ${proveedor} sin saldo o con la clave inválida (${motivo}). ` +
+                                `Responde ${respaldo} los próximos 15 min. Revisa los créditos.`);
+                        } else {
+                            console.warn(`⚠️  ${proveedor} falló (${motivo}); este mensaje lo responde ${respaldo}.`);
+                        }
+                        return usarRespaldo();
+                    }
+                }
+            }
+        }
+    };
 }
 
 module.exports = {
@@ -219,6 +285,12 @@ module.exports = {
     disponibles,
     proveedorDe,
     clienteDe,
+    respaldoPara,
+    esFaltaDeSaldo,
+    estadoRespaldo,
+    // Para los tests: permite poner clientes falsos.
+    _clientesBase: clientesBase,
+    _pausados: pausados,
     apiKeyTranscripcion,
     crearClienteLLM,
     // Expuestas para los tests unitarios.

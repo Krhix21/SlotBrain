@@ -140,3 +140,71 @@ test('gemini es una opción más del interruptor', () => {
         process.env.GEMINI_API_KEY = antes ?? '';
     }
 });
+
+// ── Respaldo automático (Claude → Groq) ──────────────────────
+
+function conClientesFalsos(fn) {
+    const antes = { a: process.env.ANTHROPIC_API_KEY, g: process.env.GROQ_API_KEY, r: process.env.LLM_RESPALDO };
+    process.env.ANTHROPIC_API_KEY = 'sk-test';
+    process.env.GROQ_API_KEY = 'gsk-test';
+    delete process.env.LLM_RESPALDO;
+    const llamadas = { claude: 0, groq: [] };
+    let errorClaude = null;
+    llm._clientesBase.set('claude', { chat: { completions: { create: async () => {
+        llamadas.claude++;
+        if (errorClaude) throw errorClaude;
+        return { choices: [{ message: { content: 'claude' } }] };
+    } } } });
+    llm._clientesBase.set('groq', { chat: { completions: { create: async p => {
+        llamadas.groq.push(p.model);
+        return { choices: [{ message: { content: 'groq' } }] };
+    } } } });
+    llm._pausados.clear();
+    return Promise.resolve(fn({ llamadas, fallar: e => { errorClaude = e; } })).finally(() => {
+        llm._clientesBase.clear();
+        llm._pausados.clear();
+        process.env.ANTHROPIC_API_KEY = antes.a ?? '';
+        process.env.GROQ_API_KEY = antes.g ?? '';
+        if (antes.r === undefined) delete process.env.LLM_RESPALDO; else process.env.LLM_RESPALDO = antes.r;
+    });
+}
+
+const pedir = () => llm.clienteDe('claude').chat.completions.create({ model: 'claude-haiku-5-5', messages: [] });
+
+test('sin problemas responde Claude', () => conClientesFalsos(async ({ llamadas }) => {
+    const r = await pedir();
+    assert.equal(r.choices[0].message.content, 'claude');
+    assert.equal(llamadas.groq.length, 0);
+}));
+
+test('sin saldo: responde Groq (con su modelo) y Claude se salta 15 min', () => conClientesFalsos(async ({ llamadas, fallar }) => {
+    fallar(Object.assign(new Error('Your credit balance is too low to access the Anthropic API.'), { status: 400 }));
+    const r1 = await pedir();
+    assert.equal(r1.choices[0].message.content, 'groq');
+    assert.equal(llamadas.groq[0], 'openai/gpt-oss-120b');
+    const r2 = await pedir();
+    assert.equal(r2.choices[0].message.content, 'groq');
+    assert.equal(llamadas.claude, 1, 'el segundo mensaje ya no intenta Claude');
+    assert.equal(llm.estadoRespaldo()[0].proveedor, 'claude');
+}));
+
+test('caída momentánea (500): responde Groq pero el siguiente mensaje vuelve a probar Claude', () => conClientesFalsos(async ({ llamadas, fallar }) => {
+    fallar(Object.assign(new Error('overloaded'), { status: 529 }));
+    assert.equal((await pedir()).choices[0].message.content, 'groq');
+    fallar(null);
+    assert.equal((await pedir()).choices[0].message.content, 'claude');
+    assert.equal(llamadas.claude, 2);
+}));
+
+test('con LLM_RESPALDO=ninguno el error sube (no hay respaldo)', () => conClientesFalsos(async ({ fallar }) => {
+    process.env.LLM_RESPALDO = 'ninguno';
+    fallar(Object.assign(new Error('boom'), { status: 500 }));
+    await assert.rejects(pedir(), /boom/);
+}));
+
+test('detecta falta de saldo por estado o por mensaje', () => {
+    assert.ok(llm.esFaltaDeSaldo({ status: 401 }));
+    assert.ok(llm.esFaltaDeSaldo({ status: 400, message: 'Your credit balance is too low' }));
+    assert.ok(llm.esFaltaDeSaldo({ status: 429, message: 'You exceeded your current quota' }));
+    assert.ok(!llm.esFaltaDeSaldo({ status: 529, message: 'Overloaded' }));
+});
