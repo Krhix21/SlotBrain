@@ -12,12 +12,12 @@
 // el texto del bot).
 //
 // Uso:
-//   node scripts/test-conversacion.js --set ajuste --sin-juez --reporte
-//   node scripts/test-conversacion.js --set validacion --corridas 3 --nichos --sin-juez --reporte
-//   node scripts/test-conversacion.js --sin-juez          # sin juez LLM (el agente humano juzga después)
-//   node scripts/test-conversacion.js --nichos            # 3 estilos: clínica formal / barbería casual / spa
-//   node scripts/test-conversacion.js --dejar             # NO borra citas/conversaciones de prueba
-//   node scripts/test-conversacion.js --empresa "Otra"    # otra empresa (nunca una con calendario real)
+//   node evals/conversacion/cliente.js --set ajuste --sin-juez --reporte
+//   node evals/conversacion/cliente.js --set validacion --corridas 3 --nichos --sin-juez --reporte
+//   node evals/conversacion/cliente.js --sin-juez          # sin juez LLM (el agente humano juzga después)
+//   node evals/conversacion/cliente.js --nichos            # 3 estilos: clínica formal / barbería casual / spa
+//   node evals/conversacion/cliente.js --dejar             # NO borra citas/conversaciones de prueba
+//   node evals/conversacion/cliente.js --empresa "Otra"    # otra empresa (nunca una con calendario real)
 //
 // Seguridad:
 //   - Fuerza GOOGLE_CALENDAR_ON=false: las citas de prueba quedan SOLO
@@ -27,7 +27,7 @@
 //     sus citas, sus conversaciones y el número de prueba.
 // ============================================================
 
-require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+require('dotenv').config({ path: require('path').join(__dirname, '..', '..', '.env') });
 
 // Seguridad: sin Google Calendar en esta corrida (aunque el .env diga otra cosa).
 process.env.GOOGLE_CALENDAR_ON = 'false';
@@ -39,7 +39,7 @@ const { createClient } = require('@supabase/supabase-js');
 // Se parcha el módulo ANTES de cargar bot.js/notificaciones.js: ambos
 // toman `enviarMensajeTexto` del caché de require, así que con parchar
 // el objeto exportado alcanza y nadie toca la API de Meta.
-const rutaWa = require.resolve(path.join(__dirname, '..', 'whatsappCloud.js'));
+const rutaWa = require.resolve(path.join(__dirname, '..', '..', 'whatsappCloud.js'));
 const wa = require(rutaWa);
 const enviados = []; // { para, texto }
 wa.enviarMensajeTexto = async (numeroDestino, texto) => {
@@ -49,11 +49,11 @@ wa.enviarMensajeTexto = async (numeroDestino, texto) => {
 wa.marcarComoLeido = async () => null;
 
 // Recién ahora cargamos el bot (con el envío ya interceptado).
-const bot = require(path.join(__dirname, '..', 'bot'));
-const disponibilidad = require(path.join(__dirname, '..', 'disponibilidad'));
+const bot = require(path.join(__dirname, '..', '..', 'bot'));
+const disponibilidad = require(path.join(__dirname, '..', '..', 'disponibilidad'));
 const { escenariosAjuste } = require('./escenarios-ajuste');
 const { escenariosValidacion } = require('./escenarios-validacion');
-const tiempo = require(path.join(__dirname, '..', 'tiempo'));
+const tiempo = require(path.join(__dirname, '..', '..', 'tiempo'));
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
 
@@ -207,8 +207,7 @@ function chequearLogica({ paso, respuesta, tags, memoriaConv }) {
 }
 
 async function juzgar({ empresaNombre, mensajeCliente, respuestaBot, respuestaAnterior }) {
-    const Groq = require('groq-sdk');
-    const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+    const groq = require(path.join(__dirname, '..', '..', 'llm')).crearClienteLLM();
     try {
         const r = await groq.chat.completions.create({
             model: MODELO,
@@ -327,7 +326,7 @@ function escribirReporte({ empresa, servicio, dia1, dia2, resultados, media, con
         }
     });
 
-    const destino = path.join(__dirname, '..', 'docs', 'INFORME-CONVERSACIONES.md');
+    const destino = path.join(__dirname, '..', '..', 'docs', 'INFORME-CONVERSACIONES.md');
     fs.writeFileSync(destino, lineas.join('\n'), 'utf8');
     console.log(`\nReporte escrito: docs/INFORME-CONVERSACIONES.md`);
 }
@@ -562,8 +561,8 @@ function escribirReporte({ empresa, servicio, dia1, dia2, resultados, media, con
         const fallosLista = [];
         try {
             marcarProgreso('Prueba lista de espera: inicio');
-            const listaEspera = require(path.join(__dirname, '..', 'listaEspera'));
-            const calendar = require(path.join(__dirname, '..', 'calendar'));
+            const listaEspera = require(path.join(__dirname, '..', '..', 'listaEspera'));
+            const calendar = require(path.join(__dirname, '..', '..', 'calendar'));
 
             const rSlots = await disponibilidad.obtenerSlots({
                 empresa, servicios, fecha: dia2.fecha,

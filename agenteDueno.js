@@ -13,6 +13,7 @@ const {
     formatearFechaLarga,
     hoyEnZona,
     sumarDias,
+    claveDiaSemana,
     esFechaValida,
     normalizarHora
 } = require('./tiempo');
@@ -590,7 +591,12 @@ async function ejecutarRellenarHueco({ empresa, rol, args }) {
 function leerPendingOwner(conv) {
     const p = conv.pendingOwnerAction;
     if (!p) return null;
-    if (Date.now() - (p.creadoEn || 0) > TTL_OWNER_ACTION_MS) {
+    // Algunas acciones (ej. liberar una cita sin confirmar) valen hasta una
+    // hora concreta (expiraEn); el resto, 10 minutos.
+    const vencida = p.expiraEn
+        ? Date.now() > Number(p.expiraEn)
+        : Date.now() - (p.creadoEn || 0) > TTL_OWNER_ACTION_MS;
+    if (vencida) {
         conv.pendingOwnerAction = null;
         return null;
     }
@@ -631,7 +637,31 @@ async function confirmarPendingOwner({ empresa, rol, conv }) {
         return { exitoso: true, mensaje: `Bloqueo confirmado: ${p.resumen}.` };
     }
 
+    if (p.tipo === 'liberar_cita_sin_confirmar') {
+        return require('./sinConfirmar').liberar({ empresa, rol, citaId: p.citaId });
+    }
+    if (p.tipo === 'sin_confirmar_resuelta') {
+        return {
+            exitoso: false,
+            mensaje: 'Esa cita ya la resolvió otra persona del equipo, así que no la cambio. ' +
+                'Si de todas formas quieres cancelarla, pídemelo con el nombre del cliente.'
+        };
+    }
+
     return { exitoso: false, mensaje: 'No reconocí la acción pendiente.' };
+}
+
+/** Respuesta NO a una acción pendiente. */
+async function rechazarPendingOwner({ conv, rol = null, empresa = null }) {
+    const p = leerPendingOwner(conv);
+    conv.pendingOwnerAction = null;
+    if (p?.tipo === 'liberar_cita_sin_confirmar') {
+        return require('./sinConfirmar').mantener({ citaId: p.citaId, rol, empresa });
+    }
+    if (p?.tipo === 'sin_confirmar_resuelta') {
+        return { exitoso: true, mensaje: 'Ok, queda como ya se decidió.' };
+    }
+    return { exitoso: true, mensaje: 'Ok, no hago ese cambio.' };
 }
 
 async function procesarToolDueno({ nombre, args, empresa, rol, conv }) {
@@ -641,6 +671,19 @@ async function procesarToolDueno({ nombre, args, empresa, rol, conv }) {
     if (nombre === 'buscar_cliente_agenda') return ejecutarBuscarCliente({ empresa, rol, args });
     if (nombre === 'rellenar_hueco') return ejecutarRellenarHueco({ empresa, rol, args });
     return { exitoso: false, mensaje: 'No pude ejecutar esa acción.' };
+}
+
+const NOMBRE_DIA = { dom: 'domingo', lun: 'lunes', mar: 'martes', mie: 'miércoles', jue: 'jueves', vie: 'viernes', sab: 'sábado' };
+
+/** "sábado 5 de diciembre = 2026-12-05", 14 días desde hoy: el modelo no calcula bien días de la semana. */
+function proximosDias(hoy, cantidad = 14) {
+    const lineas = [];
+    for (let i = 0; i < cantidad; i++) {
+        const f = sumarDias(hoy, i);
+        const etiqueta = i === 0 ? ' (hoy)' : i === 1 ? ' (mañana)' : '';
+        lineas.push(`- ${NOMBRE_DIA[claveDiaSemana(f)]} ${formatearFechaLarga(f)} = ${f}${etiqueta}`);
+    }
+    return lineas.join('\n');
 }
 
 function construirPromptDueno({ empresa, rol, zona, conv }) {
@@ -653,6 +696,8 @@ function construirPromptDueno({ empresa, rol, zona, conv }) {
 Hablas con el ${rol.tipo} del negocio (NO con un cliente). No pidas su nombre.
 
 HOY es ${formatearFechaLarga(hoy)} (${hoy}), zona ${zona}.
+PRÓXIMOS DÍAS (usa esta tabla para "el viernes", "el lunes", etc.; no calcules fechas tú):
+${proximosDias(hoy)}
 
 HERRAMIENTAS
 - ver_agenda: citas del día
@@ -664,16 +709,36 @@ HERRAMIENTAS
 REGLAS
 1. Español breve y claro. Sin mencionar tools ni JSON.
 2. Prefiere SIEMPRE las herramientas para datos reales. No inventes citas.
-3. Acciones destructivas o masivas (cancelar varias, bloquear día completo) deben pedir confirmación antes de ejecutarse.
+3. Llama la herramienta directamente, también para cancelar varias o bloquear un día completo: el sistema pide la confirmación SÍ/NO por su cuenta. No preguntes "¿confirmas?" tú antes de llamarla (se preguntaría dos veces).
 4. Si eres trabajador, solo operas tu propia agenda.
 ${pendiente}`;
 }
 
+/**
+ * Petición completa al modelo para el modo dueño. bot.js y los evals
+ * (evals/dueno) la usan igual, así el eval prueba lo mismo que corre en
+ * producción.
+ */
+function construirPeticionDueno({ empresa, rol, zona, conv, modelo }) {
+    return {
+        model: modelo,
+        messages: [
+            { role: 'system', content: construirPromptDueno({ empresa, rol, zona, conv }) },
+            ...(conv.mensajes || []).map(m => ({ role: m.role, content: m.content }))
+        ],
+        tools: TOOLS_DUENO,
+        tool_choice: 'auto',
+        temperature: 0.3
+    };
+}
+
 module.exports = {
     TOOLS_DUENO,
+    construirPeticionDueno,
     procesarToolDueno,
     construirPromptDueno,
     leerPendingOwner,
     confirmarPendingOwner,
+    rechazarPendingOwner,
     registrarAuditoria
 };

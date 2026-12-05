@@ -10,7 +10,7 @@
 //   + 131026 (no enttabla) como caso adicional de bucket
 // ============================================================
 
-const { explicarErrorMeta } = require('../erroresMeta');
+const { explicarErrorMeta } = require('../../erroresMeta');
 
 const CASOS = [
     {

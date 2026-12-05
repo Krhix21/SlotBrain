@@ -1,6 +1,6 @@
 require('dotenv').config();
-const Groq = require('groq-sdk');
 const { createClient } = require('@supabase/supabase-js');
+const { crearClienteLLM, apiKeyLLM } = require('./llm');
 
 const { enviarMensajeTexto, marcarComoLeido, esBsuid } = require('./whatsappCloud');
 const voz = require('./voz');
@@ -26,12 +26,12 @@ const {
 } = require('./tiempo');
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+const groq = crearClienteLLM();
 
 // Una reserva pendiente ("¿te la agendo?") caduca a los 30 minutos.
 const TTL_PENDING_MS = 30 * 60 * 1000;
 
-const MODELO = 'openai/gpt-oss-120b';
+const { MODELO } = require('./llm');
 
 function dormir(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
@@ -950,17 +950,23 @@ async function manejarRespuestaRecordatorio({ texto, conv, config, telefonoClien
     if (!pendiente) return null;
 
     if (esConfirmacionAfirmativa(texto) && !esNegacion(texto)) {
-        const { error } = await supabase
+        const { data: confirmadas, error } = await supabase
             .from('citas')
             .update({ estado: 'confirmada' })
             .eq('id', pendiente.citaId)
-            .in('estado', ['agendada', 'confirmada']);
+            .in('estado', ['agendada', 'confirmada'])
+            .select('id');
 
         conv.pendingReminder = null;
 
         if (error) {
             console.error('❌ Confirmar recordatorio:', error.message);
             return 'No pude confirmar tu cita ahora. ¿Lo intentamos de nuevo?';
+        }
+        if (!confirmadas || !confirmadas.length) {
+            // La cita ya no estaba vigente (por ejemplo, se liberó por falta
+            // de confirmación): no decir "confirmada".
+            return 'Esa cita ya no está apartada. ¿Quieres que te busque otro horario?';
         }
 
         await notificaciones.registrarRespuestaCliente(pendiente.citaId, 'si');
@@ -1215,24 +1221,15 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
                 return;
             }
             if (pendingOwner && esNegacion(texto)) {
-                conv.pendingOwnerAction = null;
-                await enviar('Ok, no hago ese cambio.');
+                const r = await agenteDueno.rechazarPendingOwner({ conv, rol, empresa: cfg.empresa });
+                await enviar(r.mensaje);
                 await persistir();
                 return;
             }
 
-            const mensajes = [
-                { role: 'system', content: agenteDueno.construirPromptDueno({ empresa: cfg.empresa, rol, zona, conv }) },
-                ...conv.mensajes.map(m => ({ role: m.role, content: m.content }))
-            ];
-
-            const response = await llamarGroq({
-                model: MODELO,
-                messages: mensajes,
-                tools: agenteDueno.TOOLS_DUENO,
-                tool_choice: 'auto',
-                temperature: 0.3
-            });
+            const response = await llamarGroq(
+                agenteDueno.construirPeticionDueno({ empresa: cfg.empresa, rol, zona, conv, modelo: MODELO })
+            );
 
             const salida = response.choices[0].message;
             const toolCall = salida.tool_calls?.[0];
@@ -1572,8 +1569,8 @@ async function iniciar() {
         console.error('❌ Faltan SUPABASE_URL o SUPABASE_KEY.');
         return;
     }
-    if (!process.env.GROQ_API_KEY) {
-        console.error('❌ Falta GROQ_API_KEY.');
+    if (!apiKeyLLM()) {
+        console.error('❌ Falta LLM_API_KEY (clave del modelo de lenguaje).');
         return;
     }
 

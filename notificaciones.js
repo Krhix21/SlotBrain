@@ -5,6 +5,7 @@
 //   · recordatorio al profesional / cliente
 //   · digest matutino al propietario (1×/día)
 //   · barrido de ofertas de lista de espera vencidas (listaEspera.js)
+//   · citas sin confirmar → aviso al profesional para liberar (sinConfirmar.js)
 //
 // Al enviar recordatorio al cliente se setea conversaciones.pending_reminder
 // para el loop SÍ → confirmada / NO → reagenda (bot.js).
@@ -420,6 +421,13 @@ async function revisar() {
         console.warn('⚠️  Lista de espera (barrido):', error.message);
     }
 
+    // Citas sin confirmar: avisar al profesional para liberar el turno.
+    try {
+        await require('./sinConfirmar').revisar();
+    } catch (error) {
+        console.warn('⚠️  Citas sin confirmar:', error.message);
+    }
+
     await revisarDigestos();
 }
 
@@ -436,5 +444,6 @@ module.exports = {
     revisar,
     avisarDueno,
     registrarRespuestaCliente,
-    phoneNumberIdDe
+    phoneNumberIdDe,
+    destinoDueno
 };
