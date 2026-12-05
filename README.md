@@ -24,6 +24,8 @@ Cloud API · cualquier LLM (configurable en `llm.js`) · Supabase · agenda prop
   cancela, se avisa al cliente y el hueco se ofrece a la lista de espera.
 - 🎙️ **Notas de voz:** entiende audios (transcripción con Whisper) y responde con la voz
   clonada del negocio (Qwen3-TTS en Modal).
+- ✍️ **"Escribiendo...":** mientras el agente piensa la respuesta, el cliente ve
+  "escribiendo..." en WhatsApp (se renueva si la respuesta tarda).
 - 🧠 **Memoria:** recuerda el nombre del cliente, su último servicio y su último profesional.
 - 🙋 **Paso a una persona:** el modelo entiende cuándo el cliente quiere hablar
   con alguien o tiene un reclamo; avisa al dueño con el número del cliente para
