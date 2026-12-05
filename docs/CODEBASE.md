@@ -5,7 +5,7 @@
 
 ## 1. Que es
 
-Bot/agente de WhatsApp (Meta **Cloud API**) que:
+Agente de IA de WhatsApp (Meta **Cloud API**) que:
 
 1. **Modo cliente:** agenda citas con LLM (configurable en `llm.js`) + Google Calendar.
 2. **Modo dueno/staff:** el propietario o staff escribe al mismo numero del negocio y opera la agenda (ver citas, marcar estados, bloqueos).

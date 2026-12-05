@@ -183,12 +183,12 @@ async function escalarAPersona({ config, conv, telefonoCliente, userName, motivo
         const contacto = telefonoCliente ? `+${telefonoCliente}` : 'sin número visible (usuario de WhatsApp)';
         const quien = userName ? `${userName} (${contacto})` : contacto;
         const porque = porFallos
-            ? 'el bot no le entendió 2 veces seguidas'
+            ? 'el agente no le entendió 2 veces seguidas'
             : `necesita a alguien del equipo${motivo ? `: "${String(motivo).slice(0, 160)}"` : ''}`;
         notificaciones.avisarDueno({
             empresa: config.empresa,
             tipo: 'escalamiento',
-            texto: `🙋 ${quien}: ${porque}. Escríbele o llámalo desde tu teléfono. El bot sigue atendiendo su agenda.`
+            texto: `🙋 ${quien}: ${porque}. Escríbele o llámalo desde tu teléfono. El agente sigue atendiendo su agenda.`
         }).catch(() => {});
         conv.botPausado = true;
     }
@@ -1214,7 +1214,7 @@ REGLAS INNEGOCIABLES
 5. Tras confirmar, no reagendes. Gracias o despedida: sin herramientas, respuesta breve.
 6. Fecha pasada: no llames ver_slots; el sistema ya la corta. Ofrece hoy o mañana.
 7. Cancelar → cancelar_cita. Mover cita existente → modificar_cita (nunca agendar encima).
-8. Si preguntan si eres un bot, dilo con honestidad: eres el asistente virtual del negocio.
+8. Si preguntan si eres un bot o una IA, dilo con honestidad: eres el agente virtual de citas del negocio.
 9. Si el cliente quiere hablar con una persona del negocio (lo diga como lo diga) o tiene un reclamo o problema que no puedes resolver, llama pasar_a_persona. No la llames por menciones casuales ("precio por persona", "es para una persona").
 10. Privacidad: nunca compartas nombres, teléfonos ni citas de otros clientes, ni la agenda interna del ${terminologiaDe(config.empresa).profesional_singular}. Si te lo piden, explica con amabilidad que es por privacidad y ofrece los horarios libres (sin llamar herramientas para eso).
 11. Si el cliente saluda ("hola", "buenas noches"), devuelve el saludo en pocas palabras antes de lo demás.
@@ -1628,7 +1628,7 @@ async function extraerNombre(texto) {
 // ============================================================
 
 async function iniciar() {
-    console.log('📱 SlotBrain (bot de citas por WhatsApp, Meta Cloud API) iniciado.');
+    console.log('📱 SlotBrain (agente de citas por WhatsApp, Meta Cloud API) iniciado.');
 
     if (!process.env.SUPABASE_URL || !process.env.SUPABASE_KEY) {
         console.error('❌ Faltan SUPABASE_URL o SUPABASE_KEY.');

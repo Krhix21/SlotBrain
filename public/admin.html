@@ -424,7 +424,7 @@
             <div style="max-width:900px; margin:0 auto;">
                 <div style="margin-bottom:2rem;">
                     <h2 style="font-size:1.6rem; font-weight:800; color:#fff; margin:0 0 4px;">Mi Empresa</h2>
-                    <p style="color:#4b5563; font-size:0.875rem; margin:0;">Datos de tu negocio, marca y cómo habla tu bot</p>
+                    <p style="color:#4b5563; font-size:0.875rem; margin:0;">Datos de tu negocio, marca y cómo habla tu agente</p>
                 </div>
                 <div id="miEmpresaPanel">
                     <div style="text-align:center; padding:4rem 0; color:#374151;">
@@ -493,7 +493,7 @@
 
                 <div class="card" style="padding:1rem 1.25rem; margin-bottom:1.5rem; border-left:3px solid var(--brand);">
                     <p style="font-size:0.78rem; color:#9ca3af; margin:0; line-height:1.6;">
-                        Las plantillas son los mensajes con los que el bot puede <strong>iniciar</strong> una conversación
+                        Las plantillas son los mensajes con los que el agente puede <strong>iniciar</strong> una conversación
                         cuando la ventana de 24 h ya cerró (ej. el recordatorio de cita). Regístralas aquí: si ya las
                         creaste a mano en tu Meta Business, marca su estado y pega su ID. Cuando Mi Negocio sea
                         <strong>Tech Provider</strong>, desde esta misma pantalla se enviarán a Meta para validación,
@@ -539,7 +539,7 @@
             <div style="max-width:900px; margin:0 auto;">
                 <div style="margin-bottom:2rem;">
                     <h2 style="font-size:1.6rem; font-weight:800; color:#fff; margin:0 0 4px;">Citas</h2>
-                    <p style="color:#4b5563; font-size:0.875rem; margin:0;">Reservas creadas por el bot y desde el panel</p>
+                    <p style="color:#4b5563; font-size:0.875rem; margin:0;">Reservas creadas por el agente y desde el panel</p>
                 </div>
 
                 <div class="card" style="padding:1.25rem; margin-bottom:1.5rem; display:grid; grid-template-columns:2fr 1fr 1fr; gap:1rem;">
@@ -638,7 +638,7 @@
                     <input id="empDireccion" type="text" placeholder="Ej: Calle 123 #45-67, Bogotá" class="field input-glow" style="width:100%; padding:0.75rem 1rem; border-radius:10px; font-size:0.875rem;">
                 </div>
                 <div style="grid-column:1/-1;">
-                    <label class="lbl">Mensaje de bienvenida del bot</label>
+                    <label class="lbl">Mensaje de bienvenida del agente</label>
                     <textarea id="empBienvenida" rows="2" placeholder="¡Hola! Bienvenido a {nombre_negocio} 👋..." class="field input-glow" style="width:100%; padding:0.75rem 1rem; border-radius:10px; font-size:0.875rem; resize:none;"></textarea>
                     <p style="font-size:0.7rem; color:#4b5563; margin-top:4px;">Variable disponible: <code style="color:var(--brand);">{nombre_negocio}</code></p>
                 </div>
@@ -715,9 +715,9 @@
                         </div>
                     </div>
                     <div style="grid-column:1/-1;">
-                        <label class="lbl">Indicaciones del bot para este nicho</label>
+                        <label class="lbl">Indicaciones del agente para este nicho</label>
                         <textarea id="empPromptBase" rows="3" placeholder="Ej: Es una clínica dental: nunca des diagnósticos por chat, invita a valoración presencial..." class="field input-glow" style="width:100%; padding:0.75rem 1rem; border-radius:10px; font-size:0.8rem; resize:none;"></textarea>
-                        <p style="font-size:0.68rem; color:#4b5563; margin-top:4px;">El bot lo incluye en su prompt sin poder sobrepasar las reglas de seguridad.</p>
+                        <p style="font-size:0.68rem; color:#4b5563; margin-top:4px;">El agente lo incluye en su prompt sin poder sobrepasar las reglas de seguridad.</p>
                     </div>
                 </div>
             </div>
@@ -809,7 +809,7 @@
         <div style="background:#0d0d10; border:1px solid #1e1e26; border-radius:12px; padding:1rem 1.25rem; margin-bottom:1.25rem; font-size:0.72rem; color:#9ca3af; line-height:1.7;">
             <p style="margin:0 0 4px; color:var(--brand); font-weight:700; letter-spacing:0.06em; text-transform:uppercase;">Paso a paso · 5 minutos</p>
             <p style="margin:0;"><strong style="color:var(--brand-text);">FASE 1 — Modo PRUEBA (piloto):</strong> el número es el de la app de Meta y solo le escriben los 5 destinatarios verificados. Pega su phone_number_id + token permanente y listo (WABA ID déjalo vacío).</p>
-            <p style="margin:0;"><strong style="color:#25d366;">FASE 2 — Conectar número REAL (producción):</strong> el dueño compra una SIM exclusiva para el bot → el número se registra desde la app de Meta (el dueño recibe el código SMS y lo dicta) → token permanente del usuario del sistema → aquí se completan teléfono + phone_number_id + <strong>WABA ID</strong> + token. Servicios, profesionales y citas NO se tocan: solo cambia la conexión.</p>
+            <p style="margin:0;"><strong style="color:#25d366;">FASE 2 — Conectar número REAL (producción):</strong> el dueño compra una SIM exclusiva para el agente → el número se registra desde la app de Meta (el dueño recibe el código SMS y lo dicta) → token permanente del usuario del sistema → aquí se completan teléfono + phone_number_id + <strong>WABA ID</strong> + token. Servicios, profesionales y citas NO se tocan: solo cambia la conexión.</p>
             <p style="margin:0;">Antes de guardar, <strong>Probar conexión</strong> valida el token contra Meta; el token queda <strong>cifrado</strong> y nunca vuelve a mostrarse.</p>
         </div>
 
@@ -1391,7 +1391,7 @@ function renderMiEmpresa() {
             </div>
             ${emp.prompt_base ? `
             <div class="card-inner" style="margin-top:1rem; padding:0.85rem 1rem;">
-                <p style="font-size:0.7rem; color:#4b5563; margin:0 0 4px; text-transform:uppercase; font-weight:600; letter-spacing:0.05em;">Indicaciones del bot (nicho)</p>
+                <p style="font-size:0.7rem; color:#4b5563; margin:0 0 4px; text-transform:uppercase; font-weight:600; letter-spacing:0.05em;">Indicaciones del agente (nicho)</p>
                 <p style="font-size:0.8rem; color:#9ca3af; margin:0;">${escHtml(emp.prompt_base.substring(0,200))}${emp.prompt_base.length > 200 ? '…' : ''}</p>
             </div>` : ''}
         </div>
@@ -1409,7 +1409,7 @@ function renderMiEmpresa() {
             </div>
         </div>
         <div id="cardVozBot" class="card fade-in" style="padding:1.5rem;">
-            <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0 0 6px;">Voz del bot</h3>
+            <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0 0 6px;">Voz del agente</h3>
             <p style="font-size:0.78rem; color:#9ca3af; margin:0;">Cargando…</p>
         </div>`;
     cargarVozBot(emp.id);
@@ -1442,7 +1442,7 @@ async function cargarMiEmpresa() {
 }
 
 // ─────────────────────────────────────────────
-// VOZ DEL BOT: una voz por empresa, elegida por el dueño.
+// VOZ DEL AGENTE: una voz por empresa, elegida por el dueño.
 // El sample se graba con el micrófono o se sube (m4a/ogg/mp3/wav/webm,
 // máx. 5 MB). La transcripción EXACTA del sample la llena Whisper solo;
 // si falla, el dueño la escribe a mano. Antes de dejarla activa puede
@@ -1454,7 +1454,7 @@ let grabadoraVoz = null;     // MediaRecorder activo
 let trozosGrabacionVoz = [];
 
 /** Guion sugerido para el sample: cubre saludo, pregunta, lista, precio,
- *  confirmación y despedida — las cinco situaciones reales del bot. */
+ *  confirmación y despedida — las cinco situaciones reales del agente. */
 function textoSugeridoSample() {
     const emp = miEmpresaCache();
     const nombre = emp ? emp.nombre : 'nuestro negocio';
@@ -1480,11 +1480,11 @@ function renderVozBot() {
 
     if (!vozCache) {
         cont.innerHTML = `
-            <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0 0 6px;"><i class="fas fa-microphone-lines" style="margin-right:6px; color:var(--brand);"></i>Voz del bot</h3>
+            <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0 0 6px;"><i class="fas fa-microphone-lines" style="margin-right:6px; color:var(--brand);"></i>Voz del agente</h3>
             <p style="font-size:0.78rem; color:#9ca3af; margin:0 0 12px;">
-                Esta es la voz con la que el bot contesta las notas de voz de tus clientes (el recepcionista).
+                Esta es la voz con la que el agente contesta las notas de voz de tus clientes (el recepcionista).
                 Grábala tú o la persona que quieras: 20–30 segundos, sitio silencioso y ritmo natural,
-                que es como va a hablar el bot.
+                que es como va a hablar el agente.
             </p>
             <div class="card-inner" style="padding:0.85rem 1rem; margin-bottom:1rem;">
                 <p style="font-size:0.7rem; color:#4b5563; margin:0 0 4px; text-transform:uppercase; font-weight:600; letter-spacing:0.05em;">Texto sugerido para grabar</p>
@@ -1509,9 +1509,9 @@ function renderVozBot() {
     const kb = vozCache.tamano_bytes ? Math.round(vozCache.tamano_bytes / 1024) : null;
     const fecha = vozCache.creado_en ? new Date(vozCache.creado_en).toLocaleDateString() : '';
     cont.innerHTML = `
-        <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0 0 6px;"><i class="fas fa-microphone-lines" style="margin-right:6px; color:var(--brand);"></i>Voz del bot <span class="badge-green" style="padding:3px 9px; border-radius:99px; font-size:0.68rem; margin-left:6px;">Activa${fecha ? ' · ' + escHtml(fecha) : ''}${kb ? ' · ' + kb + ' KB' : ''}</span></h3>
+        <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0 0 6px;"><i class="fas fa-microphone-lines" style="margin-right:6px; color:var(--brand);"></i>Voz del agente <span class="badge-green" style="padding:3px 9px; border-radius:99px; font-size:0.68rem; margin-left:6px;">Activa${fecha ? ' · ' + escHtml(fecha) : ''}${kb ? ' · ' + kb + ' KB' : ''}</span></h3>
         <p style="font-size:0.78rem; color:#9ca3af; margin:0 0 12px;">
-            El bot responde las notas de voz con esta voz. Si cambias algo abajo, guarda y prueba de nuevo.
+            El agente responde las notas de voz con esta voz. Si cambias algo abajo, guarda y prueba de nuevo.
         </p>
         <div class="card-inner" style="padding:0.85rem 1rem; margin-bottom:0.75rem;">
             <p style="font-size:0.7rem; color:#4b5563; margin:0 0 4px; text-transform:uppercase; font-weight:600; letter-spacing:0.05em;">Lo que dice la grabación (la usa el clonador; corrígela si Whisper la copió mal)</p>
@@ -1676,7 +1676,7 @@ async function probarVozPanel() {
 }
 
 async function eliminarVozPanel() {
-    if (!confirm('¿Eliminar la voz de este negocio? El bot volverá a la voz por defecto.')) return;
+    if (!confirm('¿Eliminar la voz de este negocio? El agente volverá a la voz por defecto.')) return;
     try {
         const res = await apiFetch('DELETE', `/api/admin/voz/${vozEmpresaId}`);
         if (!res.ok) {

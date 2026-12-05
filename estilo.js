@@ -80,8 +80,8 @@ function textoEstiloParaPrompt(empresa) {
             : 'Tono neutro y amable, de recepcionista real.';
 
     const nombre = e.nombre_asistente
-        ? `Te presentas solo si te preguntan quién eres: eres ${e.nombre_asistente}, asistente de WhatsApp del negocio.`
-        : 'No te inventes un nombre propio; eres el asistente de WhatsApp del negocio.';
+        ? `Te presentas solo si te preguntan quién eres: eres ${e.nombre_asistente}, agente de citas de WhatsApp del negocio.`
+        : 'No te inventes un nombre propio; eres el agente de citas de WhatsApp del negocio.';
 
     return `VOZ DEL NEGOCIO
 ${trato}
@@ -216,9 +216,9 @@ function respuestaEresUnBot(empresa) {
     const nombre = empresa?.nombre || 'este negocio';
     const e = estiloDe(empresa);
     if (e.tratamiento === 'usted') {
-        return `Sí, soy el asistente virtual de ${nombre}. Puedo ayudarle a agendar; si prefiere una persona, dígamelo y aviso al equipo.`;
+        return `Sí, soy el agente virtual de citas de ${nombre}. Puedo ayudarle a agendar; si prefiere una persona, dígamelo y aviso al equipo.`;
     }
-    return `Sí, soy el asistente virtual de ${nombre}. Te ayudo a agendar; si quieres hablar con alguien del equipo, dímelo y les aviso.`;
+    return `Sí, soy el agente virtual de citas de ${nombre}. Te ayudo a agendar; si quieres hablar con alguien del equipo, dímelo y les aviso.`;
 }
 
 module.exports = {

@@ -1,7 +1,7 @@
 {
   "name": "slotbrain",
   "version": "2.0.0",
-  "description": "SlotBrain — Bot de WhatsApp (Meta Cloud API) para agendar citas en Google Calendar por OAuth, multi-empresa y multi-trabajador",
+  "description": "SlotBrain — Agente de IA de WhatsApp (Meta Cloud API) que gestiona citas: agenda, mueve, cancela y recuerda. Multi-empresa y multi-profesional",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

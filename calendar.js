@@ -99,7 +99,7 @@ async function agendarCita({ empresa, trabajador, servicio, fecha, hora, telefon
 
     const resumen = `${servicio?.nombre || 'Cita'} - ${nombreCliente || telefonoCliente}`;
     const descripcion = [
-        `Cita reservada por el bot de WhatsApp de ${empresa?.nombre || 'nuestro negocio'}.`,
+        `Cita reservada por el agente de WhatsApp de ${empresa?.nombre || 'nuestro negocio'}.`,
         `Cliente: ${nombreCliente || 'sin nombre'} (${telefonoCliente}).`
     ].join('\n');
 

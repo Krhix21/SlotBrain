@@ -84,7 +84,7 @@ Notas:
 - **`ADMIN_USER` / `ADMIN_PASSWORD`:** solo crean el superadmin la primera vez,
   cuando la tabla `usuarios_admin` está vacía. Después los usuarios se manejan
   desde el panel o con `npm run crear-usuario`.
-- **`GOOGLE_CALENDAR_ON=false`:** el bot usa los horarios del panel y la base
+- **`GOOGLE_CALENDAR_ON=false`:** el agente usa los horarios del panel y la base
   de datos. Con `true` sincroniza con el Google Calendar de cada profesional.
 - **`SECRETO_ENLACE`:** firma los enlaces para vincular Google Calendar. Si
   queda vacío se usa `GOOGLE_CLIENT_SECRET`; si no hay ninguno, el panel no
@@ -128,7 +128,7 @@ El log debe mostrar algo así:
 
 ```
 🚀 Servidor escuchando en el puerto 10000
-📱 SlotBrain (bot de citas por WhatsApp, Meta Cloud API) iniciado.
+📱 SlotBrain (agente de citas por WhatsApp, Meta Cloud API) iniciado.
 🕘 Scheduler de notificaciones activo (cada minuto, con digest).
 ✅ 1 número(s) de respuesta activo(s):
    • 573001234567 → 123456789012345
@@ -143,7 +143,7 @@ pero ignorará los mensajes hasta que registres el número en el panel.
 ## Plan de Render
 
 El plan gratuito duerme la instancia tras 15 minutos sin tráfico y tarda unos
-segundos en despertar. Para un bot de citas eso pesa:
+segundos en despertar. Para un agente de citas eso pesa:
 
 - el primer mensaje tras un rato sin uso puede tardar o llegar a Meta como
   error (Meta lo reintenta más tarde),
@@ -164,14 +164,14 @@ Si Supabase no responde devuelve 503, y Render reinicia el servicio.
 El número se guardó con otro formato. La tabla guarda solo dígitos, con código
 de país y sin `+`. Ej.: `573001234567`.
 
-**El bot responde pero no ofrece horas**
+**El agente responde pero no ofrece horas**
 - Sin Calendar (`GOOGLE_CALENDAR_ON=false`): revisa el horario de la empresa
   o del profesional y que el servicio tenga duración.
 - Con Calendar: el profesional no tiene Google enlazado
-  (`⚠️ N profesional(es) sin Google Calendar` en el log). El bot prefiere no
+  (`⚠️ N profesional(es) sin Google Calendar` en el log). El agente prefiere no
   ofrecer horas que no puede verificar.
 
-**El dueño escribe y el bot lo trata como cliente**
+**El dueño escribe y el agente lo trata como cliente**
 Registra su teléfono en el panel (usuario propietario/staff o ficha del
 profesional), con código de país.
 

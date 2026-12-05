@@ -15,10 +15,10 @@ Cloud API · cualquier LLM (configurable en `llm.js`) · Supabase · Google Cale
 - 🗓️ **Agenda, mueve y cancela citas** conversando en lenguaje natural: solo
   ofrece horas realmente libres y nunca inventa servicios ni precios.
 - 🔔 **Recordatorios con confirmación:** el cliente responde SÍ (queda
-  confirmada) o NO (el bot ofrece reagendar).
+  confirmada) o NO (el agente ofrece reagendar).
 - ⏳ **Lista de espera:** si la hora que quiere está ocupada y se libera, el
   primero de la lista recibe la oferta por WhatsApp con una ventana corta.
-- 🕒 **Citas sin confirmar:** si el cliente no responde al recordatorio, el bot
+- 🕒 **Citas sin confirmar:** si el cliente no responde al recordatorio, el agente
   les pregunta al **profesional asignado y al dueño** si libera el turno; vale la
   primera respuesta y al otro se le avisa lo decidido. Con SÍ, la cita se
   cancela, se avisa al cliente y el hueco se ofrece a la lista de espera.
@@ -27,7 +27,7 @@ Cloud API · cualquier LLM (configurable en `llm.js`) · Supabase · Google Cale
 - 🧠 **Memoria:** recuerda el nombre del cliente, su último servicio y su último profesional.
 - 🙋 **Paso a una persona:** el modelo entiende cuándo el cliente quiere hablar
   con alguien o tiene un reclamo; avisa al dueño con el número del cliente para
-  que lo contacte, y el bot **sigue atendiendo** (nunca deja el chat en silencio).
+  que lo contacte, y el agente **sigue atendiendo** (nunca deja el chat en silencio).
 
 **Para el dueño y el equipo** (escriben al mismo número del negocio)
 - Ver la agenda del día, marcar citas como confirmadas, completadas, no
@@ -77,7 +77,7 @@ varias empresas.
    de la empresa), la duración del servicio, las citas existentes, los
    `bloqueos` y, si está activo, el `freebusy` de Google Calendar de cada
    profesional.
-3. El bot ofrece horas reales y guarda la propuesta (caduca en 30 min).
+3. El agente ofrece horas reales y guarda la propuesta (caduca en 30 min).
 4. Con el "sí" del cliente **se vuelve a verificar la disponibilidad** antes de
    escribir la cita: otra persona pudo tomar esa hora entre tanto.
 
@@ -124,7 +124,7 @@ propietario o staff (o el del profesional en su ficha).
 
 ### Modelo de lenguaje
 
-El proveedor y el modelo se configuran en un solo lugar: `llm.js`. El bot,
+El proveedor y el modelo se configuran en un solo lugar: `llm.js`. El agente,
 la transcripción de voz y los evals toman de ahí la clave (`LLM_API_KEY`) y el
 modelo (`LLM_MODELO`). Para cambiar de proveedor se modifica solo
 `crearClienteLLM` en ese archivo, y los evals dicen si el nuevo modelo
@@ -228,7 +228,7 @@ Las de conversación usan solo la empresa de PRUEBA, teléfonos falsos y
 | `numeros.js` · `roles.js` | Número → empresa · remitente → rol |
 | `bot.js` | Modo cliente: prompt, tools y flujo de confirmación |
 | `agenteDueno.js` | Modo dueño/staff/profesional |
-| `llm.js` | Modelo compartido entre el bot y los evals |
+| `llm.js` | Modelo compartido entre el agente y los evals |
 | `estilo.js` · `memoria.js` | Estilo por negocio · memoria de clientes |
 | `disponibilidad.js` · `calendar.js` | Cálculo de turnos · alta, baja y cambio de citas |
 | `listaEspera.js` · `ofertas.js` | Lista de espera y ofertas de turnos liberados |
@@ -246,6 +246,6 @@ Las de conversación usan solo la empresa de PRUEBA, teléfonos falsos y
 
 - [`DESPLEGUE-RENDER.md`](DESPLEGUE-RENDER.md): despliegue en Render
 - [`DEPLOY-TESTING.md`](DEPLOY-TESTING.md): prueba con un profesional y un cliente
-- [`evals/README.md`](evals/README.md): cómo probar el bot
+- [`evals/README.md`](evals/README.md): cómo probar el agente
 - [`docs/CODEBASE.md`](docs/CODEBASE.md): mapa técnico del código
 - [`docs/ROADMAP-MULTITENANT.md`](docs/ROADMAP-MULTITENANT.md): hoja de ruta

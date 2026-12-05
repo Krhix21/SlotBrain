@@ -248,7 +248,7 @@ const ESCENARIOS = [
             const cita = await citaPorId(sc.citaId);
             return [
                 chequeo(cita?.estado === 'confirmada', `la cita NO se cancela (está "${cita?.estado}")`),
-                chequeo(/ya confirm/i.test(respuestas.join(' ')), 'el bot le dice al profesional que el cliente ya confirmó')
+                chequeo(/ya confirm/i.test(respuestas.join(' ')), 'el agente le dice al profesional que el cliente ya confirmó')
             ];
         }
     },
