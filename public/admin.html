@@ -1258,6 +1258,7 @@ function limpiarSesionLocal() {
     localStorage.removeItem('adminEmpresaId');
     localStorage.removeItem('adminUserId');
     localStorage.removeItem('adminTelefono');
+    localStorage.removeItem('adminMarca');
     // Sin sesión no debe sobrar estado en memoria: la marca de la
     // empresa anterior no puede seguir viva (ni el tema ni estos
     // caches) para el siguiente login.
@@ -1379,6 +1380,9 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
             localStorage.setItem('adminEmpresaId', data.empresa_id || '');
             localStorage.setItem('adminUserId', data.id || '');
             localStorage.setItem('adminTelefono', data.telefono || '');
+            // Marca de la empresa (o null): permite pintar el tema de una
+            // al mostrar el dashboard, sin esperar cargarEmpresas.
+            localStorage.setItem('adminMarca', JSON.stringify(data.marca || null));
             if (data.debe_cambiar_clave) {
                 document.getElementById('loginAviso').style.display = 'block';
             }
@@ -1987,7 +1991,15 @@ function renderMarcaSidebar(emp) {
 /** Empresa cuya marca debe verse ahora mismo (null si es superadmin). */
 function empresaDeSesion() {
     if (esSuperadminUI()) return null;
-    return miEmpresaCache();
+    // Primero el cache fresco (tras cargarEmpresas); si aún no cargó, la
+    // marca guardada en el login evita el destello del color default.
+    return miEmpresaCache() || marcaDeSesion();
+}
+
+/** Marca ligera guardada en el login: { nombre, color_primario, logo_url }. */
+function marcaDeSesion() {
+    try { return JSON.parse(localStorage.getItem('adminMarca') || 'null'); }
+    catch { return null; }
 }
 
 function aplicarMarcaReal() {
