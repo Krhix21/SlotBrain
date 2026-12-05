@@ -196,6 +196,35 @@
         }
         .btn-tema:hover { color: var(--brand-text); border-color: #3a3a4a; }
 
+        /* ── Tour guiado ──
+           Un foco (spotlight) se mueve al elemento de cada paso; el fondo
+           oscuro lo da la sombra gigante del propio foco, así el elemento
+           iluminado se ve normal. La tarjeta explica el paso y se posiciona
+           cerca del objetivo sin taparlo. */
+        #tourFondo { position: fixed; inset: 0; z-index: 205; }
+        #tourSpotlight {
+            position: fixed; z-index: 206; border-radius: 12px;
+            box-shadow: 0 0 0 9999px rgba(0,0,0,0.72);
+            border: 2px solid var(--brand);
+            pointer-events: none;
+            transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
+        }
+        #tourTarjeta {
+            position: fixed; z-index: 207; width: min(340px, calc(100vw - 1.5rem));
+            background: #16161c; border: 1px solid var(--brand-line); border-radius: 14px;
+            padding: 1rem 1.1rem; box-shadow: 0 18px 50px rgba(0,0,0,0.6);
+        }
+        #tourTarjeta h4 { color: #fff; font-size: 0.9rem; font-weight: 700; margin: 0 0 6px; }
+        #tourTarjeta p { color: #9ca3af; font-size: 0.78rem; margin: 0 0 12px; line-height: 1.55; }
+        #tourTarjeta .tour-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        #tourTarjeta .tour-progreso { font-size: 0.66rem; color: #6b7280; }
+        #tourTarjeta button { font-family: inherit; cursor: pointer; border-radius: 8px; font-size: 0.74rem; }
+        .tour-omitr { background: none; border: none; color: #4b5563; padding: 6px 4px; }
+        .tour-omitr:hover { color: #9ca3af; }
+        .tour-ghost { background: none; border: 1px solid #2a2a35; color: #9ca3af; padding: 6px 12px; }
+        .tour-ghost:hover { color: #fff; border-color: #3a3a4a; }
+        .tour-next { background: var(--brand); border: none; color: var(--brand-ink); font-weight: 600; padding: 6px 14px; }
+
         /* ══ RESPONSIVE MÓVIL ══════════════════════════════════════════
            El panel usa estilos inline por todas partes (histórico del
            proyecto), así que las reglas de móvil van con !important a
@@ -510,6 +539,11 @@
                     </div>
                     <span id="sidebarUser" style="font-size:0.8rem; font-weight:500; color:#d1d5db;">Admin</span>
                 </div>
+                <button onclick="iniciarTour()" title="Ver recorrido guiado"
+                    style="background:none; border:none; cursor:pointer; color:#4b5563; font-size:0.85rem; padding:6px; border-radius:6px; transition:color 0.15s;"
+                    onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#4b5563'">
+                    <i class="fas fa-circle-question"></i>
+                </button>
                 <button onclick="alternarTema()" class="btn-tema" title="Cambiar tema claro/oscuro">
                     <i data-icono-tema class="fas fa-sun"></i>
                 </button>
@@ -1309,6 +1343,7 @@ function limpiarSesionLocal() {
     editingEmpresaId = null;
     editingTrabajadorId = null;
     editingServicioId = null;
+    cerrarTour();
     cerrarModalDiaCitas();
 }
 
@@ -1384,6 +1419,8 @@ function mostrarDashboard() {
     aplicarMarcaReal();
     // Un usuario de empresa entra directo a sus números; el superadmin ve la plataforma.
     showSection(esSuperadminUI() ? 'empresas' : 'numeros');
+    // Recorrido guiado la primera vez (se puede repetir desde el botón ? del menú).
+    try { if (!localStorage.getItem('adminTourVisto')) setTimeout(iniciarTour, 900); } catch {}
 }
 
 // ─────────────────────────────────────────────
@@ -3326,6 +3363,9 @@ function poblarSelectorEmpresaCitas() {
         sel.innerHTML += `<option value="${e.id}">${escHtml(e.nombre)}</option>`;
     });
     empresaCitasActual = null;
+    // Marca de repueble: el tour guiado la usa para saber cuándo este
+    // selector terminó de asentarse antes de elegir empresa.
+    sel.dataset.repoblado = String(Date.now());
     document.getElementById('listaCitas').innerHTML = '';
     document.getElementById('calendarioCitas').innerHTML = '';
 }
@@ -3843,6 +3883,7 @@ document.querySelectorAll('.modal-bg').forEach(m => {
 // revierte la vista previa de marca que quedara aplicada.
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+        if (document.getElementById('tourTarjeta')) { tourMover(1); return; }
         if (document.querySelector('.sel-moderno.abierto')) { cerrarListasSelects(); return; }
         if (document.getElementById('modalDiaCitas')) { cerrarModalDiaCitas(); return; }
         if (sidebarAbierto()) { cerrarSidebar(); return; }
@@ -3896,6 +3937,201 @@ function actualizarIconoTema() {
     });
 }
 actualizarIconoTema();
+
+// ─────────────────────────────────────────────
+// TOUR GUIADO
+// Recorrido de bienvenida que navega por las secciones y resalta el
+// elemento de cada paso con un foco. Se muestra automáticamente la
+// primera vez que un usuario entra (adminTourVisto) y puede repetirse
+// desde el botón ? del menú. Si el objetivo de un paso no existe (p. ej.
+// una sección que no corresponde al rol), el paso se muestra centrado.
+// ─────────────────────────────────────────────
+let tourPaso = -1;
+let tourPasos = [];
+
+function pasosDelTour() {
+    const admin = esSuperadminUI();
+    return [
+        {
+            titulo: '¡Bienvenido a SlotBrain! 👋',
+            texto: 'Este es el panel donde controlas tu agente de citas por WhatsApp. Te damos un recorrido de 2 minutos por lo esencial. Puedes repetirlo cuando quieras con el botón ? del menú.',
+        },
+        admin ? {
+            seccion: 'empresas', objetivo: '#listaEmpresas',
+            titulo: 'Empresas',
+            texto: 'Cada negocio que usa el agente es una empresa. Aquí las creas y defines su marca (logo, color), moneda, zona horaria y los mensajes que envía el agente.',
+        } : {
+            seccion: 'miempresa', objetivo: '#miEmpresaPanel',
+            titulo: 'Tu empresa',
+            texto: 'Estos son los datos de tu negocio: marca, moneda, zona horaria y los mensajes del agente. Si algo cambia (nombre, color, recordatorios), lo actualizas aquí.',
+        },
+        {
+            seccion: 'numeros', objetivo: admin ? '#contenedorSelectorNumeros' : '#secNumeros h2',
+            titulo: 'Números de WhatsApp',
+            texto: 'El número conecta el agente con tu negocio. Se registra con código de país y el token de Meta queda cifrado. En modo PRUEBA solo puedes escribir a 5 destinatarios verificados; con la línea real pasas a producción.',
+        },
+        {
+            seccion: 'plantillas', objetivo: '#secPlantillas h2',
+            titulo: 'Plantillas',
+            texto: 'Mensajes aprobados por Meta para avisar fuera de la ventana de 24 horas (recordatorios y confirmaciones). Se crean aquí y se envían a revisión en Meta.',
+        },
+        {
+            seccion: 'trabajadores', objetivo: '#secTrabajadores h2',
+            titulo: 'Profesionales',
+            texto: 'Cada profesional tiene su horario (o hereda el de la empresa) y la duración de cada turno. Si no le asignas servicios concretos, ofrece todos.',
+        },
+        {
+            seccion: 'servicios', objetivo: '#secServicios h2',
+            titulo: 'Servicios',
+            texto: 'El catálogo con nombre, precio y duración de cada servicio. El agente lo usa para cotizar y agendar.',
+        },
+        {
+            seccion: 'citas', objetivo: '.cal-cabecera',
+            titulo: 'Citas',
+            texto: 'El calendario muestra las citas por estado (ámbar agendada, verde confirmada, azul completada, rojo cancelada). Toca un día para ver el detalle y cambiar el estado; el icono de lista te da filtros por fecha.',
+        },
+        {
+            seccion: null, objetivo: '#sidebar .btn-tema',
+            titulo: 'Modo claro / oscuro',
+            texto: '¿Prefieres pantalla clara? Cambia el tema aquí cuando quieras: la preferencia queda guardada en tu navegador.',
+        },
+        {
+            titulo: '¡Listo! 🎉',
+            texto: 'Ya conoces lo esencial. Configura en este orden: empresa → número → servicios → profesionales. Al terminar, pruébalo escribiéndole al número conectado desde WhatsApp. Si necesitas este tour otra vez, pulsa el botón ? del menú.',
+        },
+    ];
+}
+
+function iniciarTour() {
+    cerrarTour();
+    if (sidebarAbierto()) cerrarSidebar();
+    tourPasos = pasosDelTour();
+    tourPaso = 0;
+
+    const fondo = document.createElement('div');
+    fondo.id = 'tourFondo';
+    const foco = document.createElement('div');
+    foco.id = 'tourSpotlight';
+    const tarjeta = document.createElement('div');
+    tarjeta.id = 'tourTarjeta';
+    document.body.append(fondo, foco, tarjeta);
+    window.addEventListener('resize', posicionarTourPaso);
+
+    mostrarTourPaso();
+}
+
+async function mostrarTourPaso() {
+    const paso = tourPasos[tourPaso];
+    if (!paso) return cerrarTour();
+    const tarjeta = document.getElementById('tourTarjeta');
+
+    // Marca previa a la navegación: permite saber si el repueble asíncrono
+    // del selector de Citas (showSection → poblar) ya terminó.
+    const marcaRepueble = String(Date.now());
+    if (paso.seccion) showSection(paso.seccion);
+    // En el paso de Citas, si el superadmin no ha elegido empresa, se
+    // selecciona la primera para que el calendario se vea en el tour.
+    // showSection('citas') repuebla el selector de forma asíncrona y al
+    // hacerlo RESETEA valor y listas: hay que esperar la marca de
+    // repueble antes de elegir, o la carga queda deshecha (carrera
+    // observada en pruebas).
+    if (paso.seccion === 'citas' && esSuperadminUI()) {
+        const sel = document.getElementById('selectorEmpresaCitas');
+        if (sel) {
+            const inicio = Date.now();
+            while (Number(sel.dataset.repoblado || 0) < Number(marcaRepueble) && Date.now() - inicio < 6000) {
+                await new Promise(r => setTimeout(r, 120));
+            }
+            if (sel.options.length > 1) {
+                if (!sel.value) sel.value = sel.options[1].value;
+                sel.dispatchEvent(new Event('change', { bubbles: true }));
+                // El fetch del calendario tarda un momento: recolocar el
+                // foco cuando ya esté renderizado.
+                setTimeout(posicionarTourPaso, 1600);
+            }
+        }
+    }
+
+    const esUltimo = tourPaso === tourPasos.length - 1;
+    tarjeta.innerHTML = `
+        <h4>${escHtml(paso.titulo)}</h4>
+        <p>${escHtml(paso.texto)}</p>
+        <div class="tour-pie">
+            <span class="tour-progreso">Paso ${tourPaso + 1} de ${tourPasos.length}</span>
+            <span style="display:flex; gap:6px;">
+                ${tourPaso > 0 ? '<button type="button" class="tour-ghost" onclick="tourMover(-1)">Atrás</button>' : ''}
+                <button type="button" class="tour-omitr" onclick="cerrarTour()">Omitir</button>
+                <button type="button" class="tour-next" onclick="tourMover(1)">${esUltimo ? 'Entendido' : 'Siguiente'}</button>
+            </span>
+        </div>`;
+
+    posicionarTourPaso();
+}
+
+function posicionarTourPaso() {
+    const foco = document.getElementById('tourSpotlight');
+    const tarjeta = document.getElementById('tourTarjeta');
+    if (!foco || !tarjeta) return;
+    const paso = tourPasos[tourPaso];
+    if (!paso) return;
+
+    let objetivo = paso.objetivo ? document.querySelector(paso.objetivo) : null;
+    const margen = 8;
+
+    if (objetivo && (objetivo.offsetParent === null && objetivo.getClientRects().length === 0)) {
+        objetivo = null; // el objetivo no está visible (sección oculta/rol distinto)
+    }
+
+    if (objetivo) {
+        objetivo.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        const r = objetivo.getBoundingClientRect();
+        foco.style.display = '';
+        foco.style.top = `${Math.max(0, r.top - margen)}px`;
+        foco.style.left = `${Math.max(0, r.left - margen)}px`;
+        foco.style.width = `${Math.min(innerWidth - 4, r.width + margen * 2)}px`;
+        foco.style.height = `${r.height + margen * 2}px`;
+    } else {
+        foco.style.display = 'none';
+    }
+
+    // Tarjeta: debajo del objetivo si hay espacio; si no, encima; si no,
+    // centrada en pantalla.
+    const vh = innerHeight, vw = innerWidth;
+    tarjeta.style.top = ''; tarjeta.style.bottom = ''; tarjeta.style.left = '';
+    const alto = tarjeta.offsetHeight, ancho = tarjeta.offsetWidth;
+    if (objetivo) {
+        const r = objetivo.getBoundingClientRect();
+        if (r.bottom + 60 + alto < vh) {
+            tarjeta.style.top = `${Math.min(vh - alto - 10, r.bottom + 16)}px`;
+        } else if (r.top - alto - 60 > 0) {
+            tarjeta.style.top = `${Math.max(10, r.top - alto - 16)}px`;
+        } else {
+            tarjeta.style.top = `${(vh - alto) / 2}px`;
+        }
+        const izq = Math.min(Math.max(12, r.left), vw - ancho - 12);
+        tarjeta.style.left = `${izq}px`;
+    } else {
+        tarjeta.style.top = `${(vh - alto) / 2}px`;
+        tarjeta.style.left = `${(vw - ancho) / 2}px`;
+    }
+}
+
+function tourMover(delta) {
+    const nuevo = tourPaso + delta;
+    if (nuevo < 0) return;
+    if (nuevo >= tourPasos.length) {
+        try { localStorage.setItem('adminTourVisto', '1'); } catch {}
+        return cerrarTour();
+    }
+    tourPaso = nuevo;
+    mostrarTourPaso();
+}
+
+function cerrarTour() {
+    tourPaso = -1;
+    window.removeEventListener('resize', posicionarTourPaso);
+    ['tourFondo', 'tourSpotlight', 'tourTarjeta'].forEach(id => document.getElementById(id)?.remove());
+}
 
 function escHtml(str) {
     if (!str) return '';
