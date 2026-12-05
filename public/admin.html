@@ -748,7 +748,7 @@
                     <p style="color:#4b5563; font-size:0.875rem; margin:0;">Reservas creadas por el agente y desde el panel</p>
                 </div>
 
-                <div class="card" style="padding:1.25rem; margin-bottom:1.5rem; display:grid; grid-template-columns:2fr 1fr 1fr; gap:1rem;">
+                <div id="filtrosCitas" class="card" style="padding:1.25rem; margin-bottom:1.5rem; display:grid; grid-template-columns:2fr 1fr 1fr; gap:1rem;">
                     <div>
                         <label style="display:block; font-size:0.75rem; font-weight:600; color:#6b7280; margin-bottom:0.5rem; letter-spacing:0.05em;">EMPRESA</label>
                         <select id="selectorEmpresaCitas" class="field input-glow" onchange="onEmpresaCitasChange()"
@@ -1785,7 +1785,7 @@ async function cargarInicioHoy() {
                 <span style="font-size:0.8rem; color:#f0f0f0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(quien)}</span>
                 <span style="margin-left:auto; flex-shrink:0; padding:2px 8px; border-radius:99px; font-size:0.62rem; background:${est.bg}; border:1px solid ${est.bd}; color:${est.fg};">${escHtml(estadoBonito(c.estado))}</span>
             </div>
-            <div style="display:flex; gap:14px; font-size:0.68rem; color:#6b7280; margin:3px 0 0 46px; flex-wrap:wrap;">
+            <div style="display:flex; gap:14px; font-size:0.68rem; color:#6b7280; margin:3px 0 0; flex-wrap:wrap;">
                 <span><i class="fas fa-calendar" style="margin-right:4px;"></i>${escHtml(c.fecha)}</span>
                 ${c.telefono_cliente && c.nombre_cliente ? `<span><i class="fab fa-whatsapp" style="margin-right:4px;"></i>${escHtml(c.telefono_cliente)}</span>` : ''}
             </div>
@@ -3816,6 +3816,10 @@ function setVistaCitas(v) {
     document.getElementById('btnVistaCalendario').classList.toggle('activo', v === 'calendario');
     document.getElementById('btnVistaLista').classList.toggle('activo', v === 'lista');
     document.getElementById('calendarioCitas').style.display = v === 'calendario' ? '' : 'none';
+    // La tarjeta de filtros solo tiene sentido en vista lista; en
+    // calendario, para el superadmin conserva el selector de empresa,
+    // y para el usuario de empresa se oculta entera (quedaría vacía).
+    document.getElementById('filtrosCitas').style.display = (v === 'calendario' && !esSuperadminUI()) ? 'none' : 'grid';
     document.getElementById('campoCitasDesde').style.display = v === 'calendario' ? 'none' : '';
     document.getElementById('campoCitasHasta').style.display = v === 'calendario' ? 'none' : '';
     document.getElementById('pistaVistaCitas').textContent = v === 'calendario'
