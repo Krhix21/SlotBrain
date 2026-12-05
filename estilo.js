@@ -48,16 +48,32 @@ function estiloDe(empresa) {
     return estilo;
 }
 
-/** Personalidad base, igual para todas las empresas. */
-function textoPersonalidadComun() {
+/**
+ * Personalidad base, igual para todas las empresas.
+ * @param {{personalidadPropia?: boolean}} [opciones] - true si el dueño
+ *        escribió su propia personalidad (prompt_base): entonces la regla de
+ *        motes se relaja para no contradecirla (p. ej. "parcero" si el cliente
+ *        habla así).
+ */
+function textoPersonalidadComun({ personalidadPropia = false } = {}) {
+    const motes = personalidadPropia
+        ? '- No inventes motes por tu cuenta; si la personalidad del negocio permite modismos y el cliente los usa, acompáñalo con moderación.'
+        : '- No uses "amigo", "amiga" ni motes.';
     return `PERSONALIDAD (igual en todo SlotBrain)
 - Mensajes de 1 a 3 líneas. Contesta primero lo que el cliente preguntó.
 - No repitas lo que ya confirmaste en un mensaje anterior.
-- No uses "amigo", "amiga" ni motes. Una sola pregunta por mensaje.
+${motes}
+- Una sola pregunta por mensaje.
 - Sin listas largas ni markdown (nada de asteriscos). Texto plano de WhatsApp.`;
 }
 
-function textoEstiloParaPrompt(empresa) {
+/**
+ * @param {object} empresa
+ * @param {{personalidadPropia?: boolean}} [opciones] - true si hay prompt_base:
+ *        el tono lo define el dueño y no se agrega el tono por defecto (que
+ *        lo contradecía: "recepcionista neutra" vs. "barbero de confianza").
+ */
+function textoEstiloParaPrompt(empresa, { personalidadPropia = false } = {}) {
     const e = estiloDe(empresa);
     const term = terminologiaDe(empresa);
     const cita = e.vocabulario_cita;
@@ -73,15 +89,17 @@ function textoEstiloParaPrompt(empresa) {
             ? 'Puedes usar emojis con naturalidad, sin saturar.'
             : 'Como máximo un emoji por mensaje, solo si encaja.';
 
-    const tono = e.tono === 'casual'
+    const tono = personalidadPropia
+        ? 'El tono y la forma de hablar los define la sección PERSONALIDAD DEL NEGOCIO.'
+        : e.tono === 'casual'
         ? 'Tono casual, como un compañero del negocio.'
         : e.tono === 'formal'
             ? 'Tono formal y profesional, sin ser frío.'
             : 'Tono neutro y amable, de recepcionista real.';
 
     const nombre = e.nombre_asistente
-        ? `Te presentas solo si te preguntan quién eres: eres ${e.nombre_asistente}, asistente de WhatsApp del negocio.`
-        : 'No te inventes un nombre propio; eres el asistente de WhatsApp del negocio.';
+        ? `Te presentas solo si te preguntan quién eres: eres ${e.nombre_asistente}, agente de citas de WhatsApp del negocio.`
+        : 'No te inventes un nombre propio; eres el agente de citas de WhatsApp del negocio.';
 
     return `VOZ DEL NEGOCIO
 ${trato}
@@ -216,9 +234,9 @@ function respuestaEresUnBot(empresa) {
     const nombre = empresa?.nombre || 'este negocio';
     const e = estiloDe(empresa);
     if (e.tratamiento === 'usted') {
-        return `Sí, soy el asistente virtual de ${nombre}. Puedo ayudarle a agendar; si prefiere una persona, dígamelo y aviso al equipo.`;
+        return `Sí, soy el agente virtual de citas de ${nombre}. Puedo ayudarle a agendar; si prefiere una persona, dígamelo y aviso al equipo.`;
     }
-    return `Sí, soy el asistente virtual de ${nombre}. Te ayudo a agendar; si quieres hablar con alguien del equipo, dímelo y les aviso.`;
+    return `Sí, soy el agente virtual de citas de ${nombre}. Te ayudo a agendar; si quieres hablar con alguien del equipo, dímelo y les aviso.`;
 }
 
 module.exports = {

@@ -7,7 +7,7 @@
 //     palabras sueltas): "pásame con alguien de verdad" sí, "¿cuánto
 //     cuesta por persona?" no,
 //   - el dueño recibe el aviso con el número del cliente,
-//   - el bot NUNCA se queda callado: sigue atendiendo después,
+//   - el agente NUNCA se queda callado: sigue atendiendo después,
 //   - no avisa dos veces, y los chats que quedaron "pausados" con la
 //     versión anterior vuelven a recibir respuesta.
 //
@@ -55,7 +55,7 @@ const CASOS = [
         pasos: ['quiero hablar con una persona por favor'],
         verificar: ({ tel, porPaso, conv }) => [
             [avisoA(tel).length === 1, 'el dueño recibe 1 aviso con el número del cliente'],
-            [/avis/i.test(porPaso[0].join(' ')), 'el bot le dice al cliente que avisó al equipo'],
+            [/avis/i.test(porPaso[0].join(' ')), 'el agente le dice al cliente que avisó al equipo'],
             [conv?.bot_pausado === true, 'queda marcado "equipo avisado"']
         ]
     },
@@ -89,7 +89,7 @@ const CASOS = [
         id: 'sigue-atendiendo-despues',
         pasos: ['quiero hablar con alguien del equipo', 'bueno, mientras tanto quiero una limpieza dental para mañana', 'igual quiero hablar con una persona'],
         verificar: ({ tel, porPaso }) => [
-            [respondio(porPaso[1]) && !/avis/i.test(porPaso[1].join(' ')), 'después del aviso responde la reserva (no se calla)'],
+            [respondio(porPaso[1]) && !/avis/i.test(porPaso[1].join(' ')), 'después del aviso responde la reserva (el agente no se calla)'],
             [avisoA(tel).length === 1, 'no avisa dos veces al dueño']
         ]
     },
@@ -97,7 +97,7 @@ const CASOS = [
         id: 'chat-pausado-de-antes',
         sembrarPausado: true,
         pasos: ['hola, quiero agendar una limpieza dental para mañana'],
-        verificar: ({ porPaso }) => [[respondio(porPaso[0]), 'un chat que quedó "pausado" con la versión anterior vuelve a recibir respuesta']]
+        verificar: ({ porPaso }) => [[respondio(porPaso[0]), 'un chat que quedó "pausado" con la versión anterior vuelve a recibir respuesta del agente']]
     }
 ];
 

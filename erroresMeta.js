@@ -39,7 +39,7 @@ function explicarErrorMeta(raw) {
             tipo = 'no_entregable';
             motivo = 'Meta no pudo entregar el mensaje (131026). Causas típicas: el número no tiene WhatsApp activo, ' +
                 'no aceptó los Términos y la Política de privacidad, o usa una versión de WhatsApp muy vieja. ' +
-                'No es culpa del bot: al escribir este destinatario desde el teléfono del negocio se sincroniza el estado.';
+                'No es culpa del agente: al escribir este destinatario desde el teléfono del negocio se sincroniza el estado.';
             break;
 
         case 131047:
