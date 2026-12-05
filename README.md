@@ -1,232 +1,236 @@
-# SlotBrain (antes BotBarber) — Bot de citas por WhatsApp
+# SlotBrain
 
-Bot de WhatsApp que agenda citas en Google Calendar. Usa la **Meta WhatsApp
-Cloud API** y está pensado para varias empresas y varios profesionales
-desde un solo despliegue.
+**Agente de IA que gestiona la agenda de un negocio por WhatsApp.**
+Agenda, mueve, cancela y recuerda citas hablando con los clientes, y además
+ayuda al dueño y a su equipo a operar el día desde el mismo número.
 
-## Cómo funciona
+Multi-empresa y multi-profesional desde un solo despliegue · Meta WhatsApp
+Cloud API · Groq · Supabase · Google Calendar opcional.
+
+---
+
+## Qué hace
+
+**Para los clientes**
+- 🗓️ **Agenda, mueve y cancela citas** conversando en lenguaje natural: solo
+  ofrece horas realmente libres y nunca inventa servicios ni precios.
+- 🔔 **Recordatorios con confirmación:** el cliente responde SÍ (queda
+  confirmada) o NO (el bot ofrece reagendar).
+- ⏳ **Lista de espera:** si la hora que quiere está ocupada y se libera, el
+  primero de la lista recibe la oferta por WhatsApp con una ventana corta.
+- 🎙️ **Notas de voz:** entiende audios (Groq Whisper) y responde con la voz
+  clonada del negocio (Qwen3-TTS en Modal).
+- 🧠 **Memoria:** recuerda el nombre del cliente, su último servicio y su último profesional.
+- 🙋 **Paso a una persona:** si el cliente pide hablar con alguien, avisa al
+  equipo y pausa el bot en ese chat.
+
+**Para el dueño y el equipo** (escriben al mismo número del negocio)
+- Ver la agenda del día, marcar citas como confirmadas, completadas, no
+  asistió o canceladas, crear bloqueos y buscar clientes.
+- Lo masivo o destructivo (cancelar un día, bloquear un día completo) siempre
+  pide **confirmación SÍ/NO** antes de ejecutarse, y todo queda en auditoría.
+- Un profesional solo ve y opera **su propia** agenda.
+- Resumen matutino de la agenda para el propietario.
+
+**Para cada negocio**
+- Panel web multi-empresa con usuarios por rol (superadmin, propietario, staff).
+- Estilo de conversación por negocio (tú/usted, tono, emojis) y terminología
+  del nicho (barbero, doctora, especialista…).
+- Su propio número de WhatsApp, zona horaria, horarios, servicios y profesionales.
+
+## Arquitectura
 
 ```
-Cliente ──► Meta ──► /webhook/whatsapp ──► server.js
-                                              │
-                                    ¿qué número recibió el mensaje?
-                                              │
-                                        numeros.js
-                                              │
-                                        empresa
-                                              │
-                                     bot.js (Groq)
-                                              │
-                              ver_slots → confirmar → agendar
-                                       │
-                                  disponibilidad.js
-                                  (Google freebusy)
-                                       │
-                                  calendar.js
-                                  (evento + tabla citas)
+                 ┌──────────── Meta WhatsApp Cloud API ────────────┐
+Cliente / Dueño ─┤  texto o nota de voz                            │
+                 └──────────────────┬──────────────────────────────┘
+                                    ▼
+                    server.js  ·  firma + deduplicación del webhook
+                                    ▼
+             numeros.js  →  ¿qué empresa es dueña de este número?
+                                    ▼
+                roles.js  →  ¿quién escribe? cliente · dueño · staff · profesional
+                     ┌──────────────┴───────────────┐
+                     ▼                              ▼
+            bot.js (modo cliente)          agenteDueno.js (modo dueño)
+            ver_slots · agendar            ver_agenda · marcar_estado
+            cancelar · modificar           crear_bloqueo · buscar_cliente
+            lista de espera                rellenar_hueco
+                     └──────────────┬───────────────┘
+                                    ▼
+         disponibilidad.js · calendar.js · Supabase · Google Calendar (opcional)
 ```
 
-La clave del diseño: **el número de WhatsApp identifica a la empresa, no al
-profesional**. Meta manda en cada webhook el número por el que llegó el
-mensaje (`metadata.display_phone_number`), el bot lo busca en la tabla
-`numeros_bot` y con eso ya sabe a qué empresa pertenece la conversación. Por
-eso un mismo número puede atender a cinco peluqueros distintos, y un mismo
-despliegue puede atender a tres empresas distintas.
+El **número de WhatsApp identifica a la empresa**, no al profesional: un
+mismo número atiende a varios profesionales y un mismo despliegue atiende a
+varias empresas.
 
-## Flujo de una reserva
+### Flujo de una reserva
 
-1. El cliente escribe y el bot saluda, le pide el nombre y lo guarda.
-2. Pide servicio y fecha. El modelo llama a `ver_slots`, que:
-   - toma el horario del profesional (o el de la empresa si no tiene uno propio),
-   - genera los turnos posibles según la duración del servicio,
-   - consulta `freebusy` en el Google Calendar **de ese profesional**,
-   - descuenta las ausencias registradas en `bloqueos`.
-3. El bot ofrece las horas y guarda una propuesta en `pending_booking`
-   (que caduca a los 30 minutos).
-4. Cuando el cliente dice "sí", se agenda. **Antes de escribir en el
-   calendario se vuelve a verificar disponibilidad**: entre el paso 3 y el 4
-   alguien más pudo tomar esa hora.
+1. El cliente pide un servicio y una fecha.
+2. El modelo llama a `ver_slots`, que combina el horario del profesional (o el
+   de la empresa), la duración del servicio, las citas existentes, los
+   `bloqueos` y, si está activo, el `freebusy` de Google Calendar de cada
+   profesional.
+3. El bot ofrece horas reales y guarda la propuesta (caduca en 30 min).
+4. Con el "sí" del cliente **se vuelve a verificar la disponibilidad** antes de
+   escribir la cita: otra persona pudo tomar esa hora entre tanto.
 
-## Requisitos
+## Inicio rápido
 
-- Node 18 o superior (probado en 22)
-- Un proyecto de Supabase
-- Una app de Meta con WhatsApp configurado
-- Un proyecto de Google Cloud con la API de Calendar habilitada
-
-## Instalación
+**Requisitos:** Node 18+ (probado en 22), un proyecto de Supabase, una cuenta
+de Groq. Para producción, además una app de Meta con WhatsApp y,
+opcionalmente, Google Cloud con la API de Calendar.
 
 ```bash
 npm install
-cp .env.example .env
+cp .env.example .env     # llénalo (ver tabla abajo)
+npm start                # http://localhost:3000
 ```
 
-## Base de datos
+Panel: `http://localhost:3000/admin.html` · Salud: `/health`
 
-**Base nueva:** ejecuta `supabase-schema.sql`.
+### Primeros pasos en el panel
 
-**Base que ya tiene los datos de la versión anterior:** ejecuta, en este
-orden, `supabase-migracion-v2.sql` … hasta `supabase-migracion-v9-agente-dueno.sql`
-(v4 usuarios admin, v5 marca/nicho/notificaciones, v6–v8 tokens/WABA/plantillas,
-v9 agente dueño + BSUID + auditoría). Los archivos son idempotentes y
-las migraciones crean copias `_bak_*` antes de tocar nada.
+1. **Empresas:** crea el negocio con su zona horaria.
+2. **Números:** registra el número de WhatsApp (con código de país, sin `+`)
+   y su `phone_number_id` de Meta.
+3. **Profesionales:** crea al menos uno.
+4. **Servicios:** crea los servicios con precio y duración.
+5. *(Opcional)* Con `GOOGLE_CALENDAR_ON=true`, copia el enlace de Calendar de
+   cada profesional para que autorice su cuenta de Google. El enlace va firmado
+   y caduca en 24 h.
 
-La v2 hace, entre otras cosas:
+### Usuarios del panel
 
-- crea la función `actualizar_timestamp()`, que **no existía** (por eso
-  `actualizado_en` nunca se actualizaba),
-- agrega la primary key y las tres foreign keys que faltaban en `citas`,
-- crea `numeros_bot`, `servicios_trabajadores`, `bloqueos` y `conversaciones`,
-- pone `telefono_bot` en `NULL` en todos los trabajadores para liberar el
-  número a la empresa,
-- crea los índices, que en la base anterior no había ninguno.
-
-La v3 crea `mensajes_webhook` (para no agendar dos veces el mismo mensaje) y
-agrega la restricción de formato de hora en `citas`.
-
-La v4 crea `usuarios_admin` y `sesiones_admin`: el panel ya no es un solo
-usuario (`ADMIN_USER`/`ADMIN_PASSWORD`), sino logins por correo ligados a
-una empresa (multitenant). En el arranque, si la tabla está vacía y hay
-`ADMIN_USER`/`ADMIN_PASSWORD` en el entorno, se crea el superadmin inicial
-con esas credenciales. Más usuarios:
+Al arrancar con la tabla `usuarios_admin` vacía, se crea el superadmin con
+`ADMIN_USER` / `ADMIN_PASSWORD`. El resto se crea así:
 
 ```bash
-npm run crear-usuario -- activos@barberia.com Contraseña123 --propietario "Mi Barbería"
-npm run crear-usuario -- staff@barberia.com Contraseña123 --staff "Mi Barbería"
-npm run crear-usuario -- yo@lolcal.com Contraseña123 --superadmin
+npm run crear-usuario -- dueno@negocio.com Clave123 --propietario "Mi Negocio"
+npm run crear-usuario -- staff@negocio.com Clave123 --staff "Mi Negocio"
+npm run crear-usuario -- yo@correo.com Clave123 --superadmin
 ```
 
-## Variables de entorno
+Para usar el **modo dueño** por WhatsApp, registra en el panel el teléfono del
+propietario o staff (o el del profesional en su ficha).
 
-Copia `.env.example` y llénalo. Lo importante:
+## Configuración
+
+### Variables de entorno
 
 | Variable | Para qué |
 |---|---|
-| `META_WHATSAPP_TOKEN` | Token de acceso. Solo si tienes un número |
-| `META_TOKENS_JSON` | `{"<phone_number_id>": "<token>"}` para varios números |
-| `META_PHONE_NUMBER_ID` | Phone Number ID principal |
-| `META_VERIFY_TOKEN` | El que inventas tú, debe coincidir con el de Meta |
-| `META_APP_SECRET` | Verifica la firma del webhook |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | OAuth de Google |
-| `GOOGLE_REDIRECT_URI` | Debe terminar en `/auth/google/callback` |
-| `SECRETO_ENLACE` | Firma los enlaces de vinculación de Calendar |
+| `GROQ_API_KEY` | Modelo de lenguaje y transcripción de voz |
+| `LLM_MODELO` | *(opcional)* Cambia el modelo. Por defecto `openai/gpt-oss-120b` |
 | `SUPABASE_URL` / `SUPABASE_KEY` | Base de datos |
-| `GROQ_API_KEY` | Modelo de lenguaje |
-| `ADMIN_USER` / `ADMIN_PASSWORD` | Solo bootstrap: crean el superadmin inicial si la tabla `usuarios_admin` está vacía |
+| `META_VERIFY_TOKEN` | Lo eliges tú; debe coincidir con el de Meta |
+| `META_APP_SECRET` | Verifica la firma de cada webhook |
+| `META_PHONE_NUMBER_ID` / `META_WHATSAPP_TOKEN` | Número principal y su token |
+| `META_TOKENS_JSON` | `{"<phone_number_id>": "<token>"}` para varios números |
+| `APP_ENCRYPTION_KEY` | Cifra (AES-256-GCM) los tokens de Meta guardados por número |
+| `GOOGLE_CALENDAR_ON` | `true` sincroniza con Google Calendar; `false` usa solo horarios y base |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REDIRECT_URI` | OAuth de Google (la URI termina en `/auth/google/callback`) |
+| `SECRETO_ENLACE` | Firma los enlaces de vinculación de Calendar |
+| `MODAL_VOICE_URL` | Endpoint de la voz clonada. Vacío = responde los audios por texto |
+| `PUBLIC_URL` | URL pública del servicio, sin barra final |
+| `PORT` | Puerto del servidor (3000 por defecto) |
+| `ADMIN_USER` / `ADMIN_PASSWORD` | Solo para crear el superadmin inicial |
 
-**Los tokens de Meta viven solo en variables de entorno**, nunca en la base de
-datos. La tabla `numeros_bot` guarda qué número es de quién y su
-`phone_number_id`, que no es un secreto.
-
-`SECRETO_ENLACE` firma los enlaces de vinculación de Google Calendar. Si no
-pones ninguno, el panel **no genera enlaces**: antes caía a una constante
-escrita en el código, y con ella cualquiera podía firmar un enlace para el id
-que quisiera y enlazar su propio calendario al de otro profesional.
+Genera los secretos con:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-## Configuración en Meta
+### Meta (WhatsApp)
 
-1. App de Meta → WhatsApp → API Setup. Ahí están el `Phone Number ID` y el token.
-2. Webhooks → Callback URL: `https://tu-dominio.com/webhook/whatsapp`
-3. Suscríbete al campo **messages**.
-4. Usa el mismo `META_VERIFY_TOKEN` que pusiste en `.env`.
+1. App de Meta → WhatsApp → API Setup: ahí están el `Phone Number ID` y el token.
+2. Webhooks → Callback URL: `https://tu-dominio.com/webhook/whatsapp`.
+3. Suscríbete al campo **messages** con el mismo `META_VERIFY_TOKEN` del `.env`.
 
-## Configuración inicial
+### Base de datos
 
-```bash
-npm start
-```
+- **Base nueva:** ejecuta `supabase-schema.sql` y luego las migraciones que
+  falten.
+- **Base existente:** ejecuta en orden `supabase-migracion-v2.sql` …
+  `supabase-migracion-v12-lista-espera.sql`. Son idempotentes y crean copias
+  `_bak_*` antes de modificar datos.
 
-Abre `http://localhost:3000/admin.html` y:
+| Migración | Agrega |
+|---|---|
+| v2–v3 | Llaves, índices, `numeros_bot`, `bloqueos`, `conversaciones`, deduplicación de webhooks |
+| v4 | Usuarios y sesiones del panel (multi-empresa) |
+| v5 | Marca, nicho y notificaciones por empresa |
+| v6–v8 | Token por número, modo WABA, plantillas de WhatsApp |
+| v9 | Agente dueño, identidad BSUID, auditoría |
+| v10 | Voz por empresa |
+| v11 | Estilo conversacional y memoria de clientes |
+| v12 | Lista de espera |
 
-1. **Empresas** → crea el negocio con su zona horaria.
-2. **Números** → registra el número de WhatsApp con su código de país, sin `+`,
-   y el `phone_number_id` de Meta.
-3. **Profesionales** → crea al menos uno y dale nombre y empresa.
-4. Copia el enlace de Calendar de ese profesional y ábrelo tú para autorizar tu
-   cuenta de Google. El enlace va firmado con el id del profesional, así que no
-   sirve para sobrescribir el calendario de otro.
-5. **Servicios** → crea los servicios con precio y duración.
+### Zona horaria
 
-## Zona horaria
-
-Todo se calcula con la zona IANA de la empresa (`America/Bogota`,
-`America/Mexico_City`, `Europe/Madrid`...) usando las tablas de la IANA que
-trae Node. La versión anterior usaba offsets fijos (`-05:00` para todos),
-lo que dejaba a México, Lima y Madrid con una hora de diferencia y a
-Europa con el horario de verano mal puesto.
-
-`fecha` y `hora` en `citas` son la hora de pared tal como la ve el cliente;
+Todo se calcula con la zona IANA de cada empresa (`America/Bogota`,
+`America/Mexico_City`, `Europe/Madrid`…), con horario de verano incluido.
+En `citas`, `fecha` y `hora` son la hora local que ve el cliente e
 `inicio_utc` es el instante real.
 
-## Multi-profesional
+## Pruebas y evals
 
-- Cada profesional tiene su propio `refresh_token` de Google.
-- Por eso `freebusy.query` se llama **una vez por profesional**, aunque la API
-  admita hasta 50 calendarios en una sola llamada: cada llamada usa las
-  credenciales de quien la hace, y no hay un token compartido.
-- Cada profesional puede tener su propio horario y su propia duración de turno.
-- `servicios_trabajadores` filtra quién puede hacer qué. **Si la tabla está
-  vacía, todos ofrecen todos los servicios.**
-- Con más de un profesional libre, el bot muestra el nombre de cada uno.
-  Con uno solo, solo la hora.
-- Las ausencias se registran en `bloqueos` desde el panel. También se
-  contempla que en el futuro el profesional le escriba al bot para
-  declararlas por conversación.
+Ninguna prueba pasa por Meta: las conversaciones entran directo por la
+función del webhook y el envío a WhatsApp se intercepta. Todo vive en
+[`evals/`](evals/README.md).
+
+```bash
+npm test                                    # reglas del código, sin red (segundos)
+npm run eval:modelo-dueno -- --repetir 3    # ¿el modelo elige bien tool y datos?
+npm run eval:conversacion-dueno             # conversación completa del dueño, verificando la base
+npm run eval:conversacion-cliente -- --sin-juez   # conversaciones completas de clientes
+```
+
+Las de conversación usan solo la empresa de PRUEBA, teléfonos falsos y
+`GOOGLE_CALENDAR_ON=false`, y borran sus datos al terminar.
 
 ## Seguridad
 
-- `updateEmpresa` y el resto de los `PUT` filtran campos con una lista blanca.
-  Sin eso, un `PUT {"refresh_token": "..."}` habría cambiado credenciales.
-- El enlace de Google va firmado con HMAC, valida que el id tenga forma de
-  UUID y expira en 24 horas. Sin secreto configurado no se emiten enlaces.
-- El `refresh_token` de un profesional solo se escribe desde el callback de
-  Google, nunca desde el panel.
-- Se compara la firma del webhook con `timingSafeEqual`, y se compara el token
-  del panel de la misma forma.
-- El panel SIEMPRE pide credenciales contra la tabla `usuarios_admin`
-  (migración v4): los usuarios pertenecen a una empresa y toda la API del
-  panel queda filtrada por esa empresa, salvo para el rol 'superadmin'
-  (que no pertenece a ninguna). `ADMIN_USER/ADMIN_PASSWORD` solo se usan
-  una vez, para crear el superadmin inicial si la tabla está vacía.
+- Firma del webhook verificada con `timingSafeEqual`, y deduplicación para no
+  procesar dos veces el mismo mensaje.
+- Panel con login por usuario y rol; toda la API filtrada por empresa (salvo
+  superadmin). Límite de 5 intentos fallidos → bloqueo de 15 minutos.
+- Los `PUT` del panel aceptan solo campos de una lista blanca.
+- Tokens de Meta cifrados y nunca expuestos por la API; el `refresh_token` de
+  Google solo se escribe desde el callback de OAuth.
+- Enlaces de Calendar firmados con HMAC, atados al profesional y con
+  caducidad de 24 h.
+- Modo dueño: confirmación para acciones masivas, permisos por rol y registro
+  en `auditoria_agente`.
 
-## Estructura
+## Estructura del proyecto
 
 | Archivo | Responsabilidad |
 |---|---|
-| `server.js` | Express, webhook, verificación de firma, deduplicación |
-| `whatsappCloud.js` | Graph API v24, envío y lectura, tokens por número |
-| `numeros.js` | Número receptor → empresa, con caché de 5 minutos |
-| `bot.js` | Prompt, herramientas, flujo de confirmación |
-| `disponibilidad.js` | Horarios, `freebusy`, bloqueos, cálculo de turnos |
-| `calendar.js` | Alta, baja y modificación de citas |
-| `auth.js` | OAuth de Google con enlace firmado |
-| `googleAuth.js` | Cliente OAuth2 reutilizable |
-| `tiempo.js` | Zonas horarias y formato de fechas |
-| `conversaciones.js` | Estado conversacional en Supabase |
-| `admin.js` | API del panel, con listas blancas y scoping multi-tenant |
-| `roles.js` | Rol del remitente WhatsApp (cliente vs dueño/staff) |
-| `agenteDueno.js` | Tools de operación diaria del dueño |
-| `notificaciones.js` | Recordatorios, digest matutino, avisos al dueño |
-| `scripts/crear-usuario.js` | Crear usuarios del panel (`npm run crear-usuario`) |
-| `evals/` | Todas las pruebas: unitarias, eval del modelo y conversaciones end-to-end sin Meta (ver `evals/README.md`) |
-| `docs/` | CODEBASE.md, ROADMAP-MULTITENANT.md, REVISION-PLAN-AGENTE-DUENO.md |
-| `botState.js` | Estado mínimo de la sesión |
-
-## Cosas que cambiaron respecto a la versión 1
-
-- `whatsapp-web.js`, `puppeteer`, `qrcode` y Chromium quedaron fuera. El
-  `Dockerfile` ya no los instala.
-- No hay QR que escanear. El número se registra en el panel.
-- `clientes.js` y `conversaciones.json` se eliminaron: no hay tabla de
-  clientes y el estado conversacional vive en Supabase.
-- El bot ya no inventa servicios: usa los que están activos en la base.
-- Ya no puede agendar dos veces el mismo mensaje.
+| `server.js` | Express, webhook, firma, deduplicación |
+| `whatsappCloud.js` · `tokensMeta.js` · `erroresMeta.js` | Graph API, tokens cifrados por número, errores de Meta legibles |
+| `numeros.js` · `roles.js` | Número → empresa · remitente → rol |
+| `bot.js` | Modo cliente: prompt, tools y flujo de confirmación |
+| `agenteDueno.js` | Modo dueño/staff/profesional |
+| `llm.js` | Modelo compartido entre el bot y los evals |
+| `estilo.js` · `memoria.js` | Estilo por negocio · memoria de clientes |
+| `disponibilidad.js` · `calendar.js` | Cálculo de turnos · alta, baja y cambio de citas |
+| `listaEspera.js` · `ofertas.js` | Lista de espera y ofertas de turnos liberados |
+| `notificaciones.js` | Recordatorios, resumen matutino, avisos al dueño |
+| `voz.js` · `modal/` | Transcripción y voz clonada |
+| `conversaciones.js` · `botState.js` | Estado de cada conversación |
+| `auth.js` · `googleAuth.js` | OAuth de Google |
+| `tiempo.js` | Zonas horarias y fechas |
+| `admin.js` · `public/` | API y páginas del panel, landing y legales |
+| `evals/` | Pruebas unitarias, eval del modelo y conversaciones end-to-end |
+| `scripts/crear-usuario.js` | Crear usuarios del panel |
 
 ## Documentación
 
-- `DESPLEGUE-RENDER.md` — despliegue en Render
-- `DEPLOY-TESTING.md` — guía de pruebas con un profesional y un cliente
+- [`DESPLEGUE-RENDER.md`](DESPLEGUE-RENDER.md): despliegue en Render
+- [`DEPLOY-TESTING.md`](DEPLOY-TESTING.md): prueba con un profesional y un cliente
+- [`evals/README.md`](evals/README.md): cómo probar el bot
+- [`docs/CODEBASE.md`](docs/CODEBASE.md): mapa técnico del código
+- [`docs/ROADMAP-MULTITENANT.md`](docs/ROADMAP-MULTITENANT.md): hoja de ruta
