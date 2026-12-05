@@ -1258,10 +1258,27 @@ function limpiarSesionLocal() {
     localStorage.removeItem('adminEmpresaId');
     localStorage.removeItem('adminUserId');
     localStorage.removeItem('adminTelefono');
+    // Sin sesión no debe sobrar estado en memoria: la marca de la
+    // empresa anterior no puede seguir viva (ni el tema ni estos
+    // caches) para el siguiente login.
+    empresasCache = [];
+    trabajadoresCache = [];
+    serviciosCache = [];
+    empresaServiciosActual = null;
+    empresaCitasActual = null;
+    citasCache = [];
+    editingEmpresaId = null;
+    editingTrabajadorId = null;
+    editingServicioId = null;
+    cerrarModalDiaCitas();
 }
 
 function mostrarLogin() {
     cerrarSidebar();
+    // Volver al estado visual neutro de SlotBrain: si el usuario estaba
+    // en una empresa con marca propia, el color y el logo quedaban
+    // pegados en la pantalla de login (botón "Iniciar sesión" incluido).
+    aplicarMarcaReal();
     document.getElementById('loginScreen').style.display = 'flex';
     document.getElementById('dashboard').style.display = 'none';
 }
@@ -3763,13 +3780,17 @@ document.querySelectorAll('.modal-bg').forEach(m => {
 });
 
 // Escape key closes modals (y primero, el popup del select moderno
-// y el modal de detalle del día)
+// y el modal de detalle del día). Empresa usa cerrarModalEmpresa:
+// revierte la vista previa de marca que quedara aplicada.
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         if (document.querySelector('.sel-moderno.abierto')) { cerrarListasSelects(); return; }
         if (document.getElementById('modalDiaCitas')) { cerrarModalDiaCitas(); return; }
         if (sidebarAbierto()) { cerrarSidebar(); return; }
-        ['modalEmpresa','modalNumero','modalPlantilla','modalTrabajador','modalServiciosTrab','modalBloqueo','modalServicio'].forEach(cerrarModal);
+        ['modalEmpresa','modalNumero','modalPlantilla','modalTrabajador','modalServiciosTrab','modalBloqueo','modalServicio'].forEach(id => {
+            if (id === 'modalEmpresa') cerrarModalEmpresa();
+            else cerrarModal(id);
+        });
     }
 });
 
