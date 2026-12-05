@@ -180,7 +180,13 @@ async function enviarMensajeTexto(numeroDestino, texto, phoneNumberId, opciones 
  * @param {string} messageId - Id del mensaje entrante recibido en el webhook
  * @param {string} phoneNumberId - Número por el que llegó el mensaje
  */
-async function marcarComoLeido(messageId, phoneNumberId) {
+/**
+ * Marca el mensaje entrante como leído (palomitas azules). Con
+ * `mostrarEscribiendo` además muestra "escribiendo..." al cliente hasta que
+ * le respondamos o ~25 s, lo que pase primero (Cloud API: typing_indicator;
+ * por ahora solo admite type "text").
+ */
+async function marcarComoLeido(messageId, phoneNumberId, mostrarEscribiendo = false) {
     if (!messageId) return null;
 
     const cred = await credenciales(phoneNumberId);
@@ -193,13 +199,16 @@ async function marcarComoLeido(messageId, phoneNumberId) {
             body: JSON.stringify({
                 messaging_product: 'whatsapp',
                 status: 'read',
-                message_id: messageId
+                message_id: messageId,
+                ...(mostrarEscribiendo ? { typing_indicator: { type: 'text' } } : {})
             })
         });
 
         return await response.json();
     } catch (error) {
-        console.error('❌ Error marcando mensaje como leído:', error);
+        console.error(mostrarEscribiendo
+            ? '❌ Error mostrando "escribiendo...":'
+            : '❌ Error marcando mensaje como leído:', error);
         return null;
     }
 }

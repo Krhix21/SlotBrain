@@ -2,7 +2,30 @@ require('dotenv').config();
 const { createClient } = require('@supabase/supabase-js');
 const llm = require('./llm');
 
-const { enviarMensajeTexto, marcarComoLeido, esBsuid } = require('./whatsappCloud');
+const whatsapp = require('./whatsappCloud');
+const { enviarMensajeTexto, marcarComoLeido, esBsuid } = whatsapp;
+
+// "escribiendo..." dura ~25 s en WhatsApp: se renueva cada 20 s mientras el
+// modelo piensa (por ejemplo, si hay reintentos por 429).
+const RENOVAR_ESCRIBIENDO_MS = 20 * 1000;
+
+/**
+ * Muestra "escribiendo..." mientras corre `tarea` (una llamada al modelo).
+ * Solo se usa justo antes de llamar al modelo: en ese punto el agente
+ * siempre va a responder, así que nunca queda "escribiendo..." y luego
+ * silencio. Nunca rompe el flujo si Meta falla.
+ */
+async function conEscribiendo({ messageId, phoneNumberId }, tarea) {
+    if (!messageId) return tarea();
+    const mostrar = () => whatsapp.marcarComoLeido(messageId, phoneNumberId, true).catch(() => {});
+    mostrar();
+    const renovar = setInterval(mostrar, RENOVAR_ESCRIBIENDO_MS);
+    try {
+        return await tarea();
+    } finally {
+        clearInterval(renovar);
+    }
+}
 const voz = require('./voz');
 const estiloMod = require('./estilo');
 const ofertas = require('./ofertas');
@@ -1315,10 +1338,10 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
                 return;
             }
 
-            const response = await llamarGroq(
+            const response = await conEscribiendo({ messageId, phoneNumberId }, () => llamarGroq(
                 agenteDueno.construirPeticionDueno({ empresa: cfg.empresa, rol, zona, conv, modelo: modeloLLM }),
                 { proveedor: proveedorLLM }
-            );
+            ));
 
             const salida = response.choices[0].message;
             const toolCall = salida.tool_calls?.[0];
@@ -1357,7 +1380,7 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
 
         let nombreRecien = false;
         if (!conv.userName) {
-            const nombre = await extraerNombre(texto, proveedorLLM);
+            const nombre = await conEscribiendo({ messageId, phoneNumberId }, () => extraerNombre(texto, proveedorLLM));
             if (nombre) {
                 conv.userName = nombre;
                 nombreRecien = true;
@@ -1540,13 +1563,13 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
             ...conv.mensajes.map(m => ({ role: m.role, content: m.content }))
         ];
 
-        const response = await llamarGroq({
+        const response = await conEscribiendo({ messageId, phoneNumberId }, () => llamarGroq({
             model: modeloLLM,
             messages: mensajes,
             tools: TOOLS,
             tool_choice: 'auto',
             temperature: 0.5
-        }, { proveedor: proveedorLLM });
+        }, { proveedor: proveedorLLM }));
 
         const salida = response.choices[0].message;
         const toolCall = salida.tool_calls?.[0];
@@ -1667,4 +1690,4 @@ async function iniciar() {
     }
 }
 
-module.exports = { iniciar, procesarMensajeWhatsapp, limpiarCacheConfiguracion, sembrarConfigConOverrides };
+module.exports = { iniciar, procesarMensajeWhatsapp, conEscribiendo, limpiarCacheConfiguracion, sembrarConfigConOverrides };
