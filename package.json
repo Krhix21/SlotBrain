@@ -10,7 +10,8 @@
     "eval:modelo-dueno": "node evals/modelo-dueno/run.js",
     "eval:conversacion-cliente": "node evals/conversacion/cliente.js",
     "eval:conversacion-dueno": "node evals/conversacion/dueno.js",
-    "eval:login-e2e": "node evals/servidor/login-e2e.js"
+    "eval:login-e2e": "node evals/servidor/login-e2e.js",
+    "eval:escalamiento": "node evals/conversacion/escalamiento.js"
   },
   "engines": {
     "node": ">=18"

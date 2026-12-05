@@ -160,10 +160,52 @@ function clasificarCortesia(texto) {
     return null;
 }
 
-function pideHablarConHumano(texto) {
-    return /\b(asesor|humano|persona|alguien del (equipo|negocio|local)|hablar con (alguien|una persona|un asesor)|atenci[oó]n humana|operador)\b/i
-        .test(String(texto || ''))
-        || /\b(pasame|pásame|pasa me|quiero hablar) con (un |una )?(humano|persona|asesor|alguien)\b/i.test(String(texto || ''));
+// ============================================================
+// Paso a una persona (escalamiento)
+//
+// Lo decide el MODELO con la tool pasar_a_persona (entiende la intención:
+// "pásame con alguien de verdad" sí; "¿cuánto cuesta por persona?" no), o
+// el código si el bot no entendió 2 veces seguidas.
+//
+// El bot NO se calla: avisa al dueño con el número del cliente (para que lo
+// contacte desde su teléfono; este número lo usa la API de Meta y nadie
+// puede contestar "por aquí") y sigue atendiendo la agenda.
+// conv.botPausado (columna bot_pausado) ahora significa "equipo ya avisado":
+// evita avisar dos veces y se limpia cuando el bot vuelve a resolver algo.
+// ============================================================
+
+async function escalarAPersona({ config, conv, telefonoCliente, userName, motivo, porFallos = false }) {
+    const usted = estiloMod.estiloDe(config.empresa).tratamiento === 'usted';
+    const yaAvisado = Boolean(conv.botPausado);
+    conv.fallosEntendimiento = 0;
+
+    if (!yaAvisado) {
+        const contacto = telefonoCliente ? `+${telefonoCliente}` : 'sin número visible (usuario de WhatsApp)';
+        const quien = userName ? `${userName} (${contacto})` : contacto;
+        const porque = porFallos
+            ? 'el bot no le entendió 2 veces seguidas'
+            : `necesita a alguien del equipo${motivo ? `: "${String(motivo).slice(0, 160)}"` : ''}`;
+        notificaciones.avisarDueno({
+            empresa: config.empresa,
+            tipo: 'escalamiento',
+            texto: `🙋 ${quien}: ${porque}. Escríbele o llámalo desde tu teléfono. El bot sigue atendiendo su agenda.`
+        }).catch(() => {});
+        conv.botPausado = true;
+    }
+
+    if (porFallos) {
+        return usted
+            ? 'Disculpe, no le estoy entendiendo bien. Ya le avisé al equipo para que lo contacte. Si quiere, dígame el servicio y el día y lo intento de nuevo.'
+            : 'Perdona, no te estoy entendiendo bien. Ya le avisé al equipo para que te contacte. Si quieres, dime el servicio y el día y lo intento de nuevo.';
+    }
+    if (yaAvisado) {
+        return usted
+            ? 'El equipo ya está avisado y lo va a contactar. Mientras tanto, ¿le ayudo con algo de su cita?'
+            : 'El equipo ya está avisado y te va a contactar. Mientras tanto, ¿te ayudo con algo de tu cita?';
+    }
+    return usted
+        ? 'Claro, ya le avisé al equipo y lo van a contactar a este número. Mientras tanto, si quiere agendar, mover o cancelar, le ayudo por aquí.'
+        : 'Claro, ya le avisé al equipo y te van a contactar a este número. Mientras tanto, si quieres agendar, mover o cancelar, te ayudo por aquí.';
 }
 
 function preguntaSiEsBot(texto) {
@@ -180,7 +222,10 @@ function pideLoMasPronto(texto) {
 /** El cliente pide explícitamente un día que ya pasó. */
 function pideFechaPasada(texto, zona) {
     const t = String(texto || '').toLowerCase();
-    if (/\b(ayer|anteayer|el d[ií]a de ayer|la semana pasada|el mes pasado)\b/.test(t)) return true;
+    // Solo cuando la fecha pasada es PARA la cita ("cita para ayer"). Si el
+    // cliente cuenta algo que pasó ("me cobraron dos veces la consulta de
+    // ayer") decide el modelo: puede ser un reclamo para el equipo.
+    if (/\bpara (el d[ií]a de )?(ayer|anteayer)\b|\bpara (la semana pasada|el mes pasado)\b/.test(t)) return true;
     const m = t.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
     if (m) {
         const iso = `${m[1]}-${m[2]}-${m[3]}`;
@@ -374,7 +419,26 @@ const modificarCitaTool = {
     }
 };
 
-const TOOLS = [verSlotsTool, agendarCitaTool, cancelarCitaTool, modificarCitaTool];
+const pasarAPersonaTool = {
+    type: 'function',
+    function: {
+        name: 'pasar_a_persona',
+        description:
+            'Avisa al equipo del negocio para que una persona contacte al cliente. Úsala cuando el cliente ' +
+            'quiera hablar con una persona (lo diga como lo diga) o cuando esté molesto o tenga un problema ' +
+            'que tú no puedes resolver (reclamos, pagos, algo fuera de la agenda). NO la uses por menciones ' +
+            'casuales como "precio por persona" o "es para una persona".',
+        parameters: {
+            type: 'object',
+            properties: {
+                motivo: { type: 'string', description: 'Qué necesita el cliente, en pocas palabras.' }
+            },
+            required: ['motivo']
+        }
+    }
+};
+
+const TOOLS = [verSlotsTool, agendarCitaTool, cancelarCitaTool, modificarCitaTool, pasarAPersonaTool];
 
 // ============================================================
 // Ejecución de herramientas
@@ -869,6 +933,7 @@ async function procesarToolCall({ nombre, argsCrudos, config, bot, conv, telefon
             extraLista = `\n\n¿Te dejo en la lista por si se libera la de las ${pendiente.horaOcupada}? Te escribo apenas se libre.`;
         }
 
+        conv.botPausado = false;
         memoria.guardar({
             empresaId: config.empresa.id,
             telefono: telefonoCliente,
@@ -891,7 +956,10 @@ async function procesarToolCall({ nombre, argsCrudos, config, bot, conv, telefon
     if (nombre === 'cancelar_cita') {
         const resultado = await ejecutarCancelar({ config, telefonoCliente, conv });
 
-        if (resultado.exitoso) conv.ultimaCita = null;
+        if (resultado.exitoso) {
+            conv.ultimaCita = null;
+            conv.botPausado = false;
+        }
 
         return resultado.exitoso
             ? `Listo${nombreCliente ? ` ${nombreCliente}` : ''}, tu cita del ${formatearFechaCorta(resultado.cita.fecha)} a las ${resultado.cita.hora} quedó cancelada. ¿Te agendo otra?`
@@ -902,6 +970,7 @@ async function procesarToolCall({ nombre, argsCrudos, config, bot, conv, telefon
         const resultado = await ejecutarModificar({ config, args, telefonoCliente, conv });
 
         if (resultado.exitoso) {
+            conv.botPausado = false;
             conv.ultimaCita = {
                 servicio: resultado.cita.nombre_servicio,
                 fecha: resultado.cita.fecha,
@@ -924,6 +993,10 @@ async function procesarToolCall({ nombre, argsCrudos, config, bot, conv, telefon
             ? `Listo${nombreCliente ? ` ${nombreCliente}` : ''}, tu cita se movió ${fechaMovTxt} a las ${resultado.cita.hora}.`
             : `No pude moverla: ${resultado.mensaje}`;
 
+    }
+
+    if (nombre === 'pasar_a_persona') {
+        return escalarAPersona({ config, conv, telefonoCliente, userName, motivo: args.motivo || textoCliente });
     }
 
     conv.fallosEntendimiento = (conv.fallosEntendimiento || 0) + 1;
@@ -1131,6 +1204,7 @@ ${textoServicios(config.servicios, config.empresa)}
 CONTEXTO
 ${contextoCita}
 ${pendiente}
+${conv.botPausado ? 'El cliente ya pidió hablar con una persona y el equipo fue avisado. Sigue ayudándolo con la agenda; usa pasar_a_persona otra vez solo si lo vuelve a pedir.' : ''}
 ${reglasNegocio ? `\nREGLAS DE NEGOCIO DE LA EMPRESA (nunca pisan las innegociables ni el estilo):\n${reglasNegocio}\n` : ''}
 REGLAS INNEGOCIABLES
 1. Responde primero lo que preguntaron. Una sola pregunta por mensaje. Texto plano.
@@ -1141,7 +1215,7 @@ REGLAS INNEGOCIABLES
 6. Fecha pasada: no llames ver_slots; el sistema ya la corta. Ofrece hoy o mañana.
 7. Cancelar → cancelar_cita. Mover cita existente → modificar_cita (nunca agendar encima).
 8. Si preguntan si eres un bot, dilo con honestidad: eres el asistente virtual del negocio.
-9. Si piden hablar con una persona, indícalo; el sistema avisará al dueño.
+9. Si el cliente quiere hablar con una persona del negocio (lo diga como lo diga) o tiene un reclamo o problema que no puedes resolver, llama pasar_a_persona. No la llames por menciones casuales ("precio por persona", "es para una persona").
 10. Privacidad: nunca compartas nombres, teléfonos ni citas de otros clientes, ni la agenda interna del ${terminologiaDe(config.empresa).profesional_singular}. Si te lo piden, explica con amabilidad que es por privacidad y ofrece los horarios libres (sin llamar herramientas para eso).
 11. Si el cliente saluda ("hola", "buenas noches"), devuelve el saludo en pocas palabras antes de lo demás.
 12. Si el cliente insiste en un día sin cupo, reconoce lo que pidió y no repitas el mismo mensaje.`;
@@ -1265,29 +1339,12 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
         }
 
         // ── Modo cliente ──────────────────────────────────────
-        if (conv.botPausado) {
-            console.log(`⏸️  Bot pausado en chat ${destinoEnvio}; mensaje ignorado.`);
-            return;
-        }
+        // (El bot ya no se calla tras pedir una persona: ver escalarAPersona.)
 
         const estiloEmp = estiloMod.estiloDe(cfg.empresa);
 
         if (preguntaSiEsBot(texto)) {
             await enviar(estiloMod.respuestaEresUnBot(cfg.empresa));
-            await persistir();
-            return;
-        }
-
-        if (pideHablarConHumano(texto)) {
-            conv.botPausado = true;
-            notificaciones.avisarDueno({
-                empresa: cfg.empresa,
-                tipo: 'escalamiento',
-                texto: `🙋 ${conv.userName || tel || destinoEnvio} pide hablar con una persona.`
-            }).catch(() => {});
-            await enviar(estiloEmp.tratamiento === 'usted'
-                ? 'Claro, ya avisé al equipo para que le escriban por aquí.'
-                : 'Claro, ya avisé al equipo para que te escriban por aquí.');
             await persistir();
             return;
         }
@@ -1518,15 +1575,9 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
         }
 
         if ((conv.fallosEntendimiento || 0) >= 2) {
-            conv.botPausado = true;
-            notificaciones.avisarDueno({
-                empresa: cfg.empresa,
-                tipo: 'escalamiento',
-                texto: `⚠️ ${userName || tel || destinoEnvio}: el bot no entendió 2 veces seguidas.`
-            }).catch(() => {});
-            respuestaFinal = estiloEmp.tratamiento === 'usted'
-                ? 'Disculpe, mejor le paso con alguien del equipo. Ya les avisé.'
-                : 'Uy, mejor te paso con alguien del equipo. Ya les avisé.';
+            respuestaFinal = await escalarAPersona({
+                config: cfg, conv, telefonoCliente: tel, userName: conv.userName || null, porFallos: true
+            });
         }
 
         await enviar(respuestaFinal);

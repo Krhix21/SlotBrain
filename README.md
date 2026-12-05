@@ -25,8 +25,9 @@ Cloud API · cualquier LLM (configurable en `llm.js`) · Supabase · Google Cale
 - 🎙️ **Notas de voz:** entiende audios (transcripción con Whisper) y responde con la voz
   clonada del negocio (Qwen3-TTS en Modal).
 - 🧠 **Memoria:** recuerda el nombre del cliente, su último servicio y su último profesional.
-- 🙋 **Paso a una persona:** si el cliente pide hablar con alguien, avisa al
-  equipo y pausa el bot en ese chat.
+- 🙋 **Paso a una persona:** el modelo entiende cuándo el cliente quiere hablar
+  con alguien o tiene un reclamo; avisa al dueño con el número del cliente para
+  que lo contacte, y el bot **sigue atendiendo** (nunca deja el chat en silencio).
 
 **Para el dueño y el equipo** (escriben al mismo número del negocio)
 - Ver la agenda del día, marcar citas como confirmadas, completadas, no
