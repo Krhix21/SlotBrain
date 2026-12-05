@@ -3221,6 +3221,10 @@ async function eliminarPlantilla(id, nombre) {
 // CITAS
 // ─────────────────────────────────────────────
 let citasCache = [];
+// Última empresa cargada en Citas: recordar el contexto para recargas
+// (cambio de estado, filtros) aunque el select esté vacío u oculto,
+// como pasa con el usuario de empresa.
+let empresaCitasActual = null;
 
 const COLORES_ESTADO = {
     agendada:    { bg: 'var(--brand-soft)', bd: 'var(--brand-line)',  fg: 'var(--brand-text)' },
@@ -3235,9 +3239,11 @@ function poblarSelectorEmpresaCitas() {
     const propia = empresaIdActual();
 
     // Usuario de empresa: cero selector, sus citas cargan directas.
+    // El id va explícito: su select oculto no tiene options y .value
+    // sería vacío.
     if (!esSuperadminUI() && propia) {
         contenedorDeSelect(sel).style.display = 'none';
-        cargarCitas();
+        cargarCitas(propia);
         return;
     }
 
@@ -3246,13 +3252,25 @@ function poblarSelectorEmpresaCitas() {
     empresasCache.forEach(e => {
         sel.innerHTML += `<option value="${e.id}">${escHtml(e.nombre)}</option>`;
     });
+    empresaCitasActual = null;
     document.getElementById('listaCitas').innerHTML = '';
+    document.getElementById('calendarioCitas').innerHTML = '';
 }
 
-function onEmpresaCitasChange() { cargarCitas(); }
+function onEmpresaCitasChange() {
+    // Si el superadmin vuelve a "— Selecciona una empresa —", suelta el
+    // contexto recordado para que la carga quede vacía de verdad.
+    if (!document.getElementById('selectorEmpresaCitas').value) empresaCitasActual = null;
+    cargarCitas();
+}
 
-async function cargarCitas() {
-    const empresaId = document.getElementById('selectorEmpresaCitas').value;
+async function cargarCitas(empresaIdForzada = null) {
+    // El id puede llegar forzado (usuario de empresa: su select oculto
+    // nunca se puebla, depender de .value rompía la carga al entrar).
+    // Prioridad: forzado > selector visible > última empresa cargada.
+    const empresaId = empresaIdForzada
+        || document.getElementById('selectorEmpresaCitas').value
+        || empresaCitasActual;
     const el = document.getElementById('listaCitas');
 
     if (!empresaId) {
@@ -3261,6 +3279,7 @@ async function cargarCitas() {
         cerrarModalDiaCitas();
         return;
     }
+    empresaCitasActual = empresaId;
 
     const params = new URLSearchParams();
     // En vista calendario el rango lo manda el mes visible (con los días
