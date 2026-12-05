@@ -1234,8 +1234,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const ok = await checkToken();
 
-    if (splash) splash.style.display = 'none';
-    if (ok) { mostrarDashboard(); return; }
+    if (ok) {
+        // Resuelve la marca ANTES de revelar el dashboard. Sin esto, un
+        // usuario de empresa veía un instante el tema default de
+        // SlotBrain hasta que cargaba el cache de empresas.
+        if (!esSuperadminUI() && !marcaDeSesion()) { try { await cargarEmpresas(); } catch {} }
+        if (splash) splash.style.display = 'none';
+        mostrarDashboard();
+        return;
+    }
 
     // Sesión vencida o inválida: fuera también los datos de la barra lateral.
     limpiarSesionLocal();
@@ -1385,6 +1392,12 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
             localStorage.setItem('adminMarca', JSON.stringify(data.marca || null));
             if (data.debe_cambiar_clave) {
                 document.getElementById('loginAviso').style.display = 'block';
+            }
+            // El login nuevo ya trae la marca y el tema se aplica de una;
+            // si el backend aún no la manda, resolvemos con el fetch antes
+            // de revelar el dashboard para no destellar el tema default.
+            if (!esSuperadminUI() && data.empresa_id && !data.marca) {
+                try { await cargarEmpresas(); } catch {}
             }
             mostrarDashboard();
         } else {
