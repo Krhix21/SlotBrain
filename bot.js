@@ -1179,16 +1179,24 @@ function construirPrompt({ config, conv, userName, zona }) {
         : '';
 
     const nombres = config.servicios.map(s => s.nombre).join(', ') || 'ninguno';
-    const reglasNegocio = config.empresa?.prompt_base?.trim();
+    // Texto libre del dueño (panel → "Prompt personalizado"). Antes iba al
+    // final como "reglas de negocio que nunca pisan el estilo", y el tono por
+    // defecto ("recepcionista neutra", "sin motes") lo anulaba. Ahora va
+    // arriba y manda sobre el tono; solo las innegociables están por encima.
+    const personalidad = config.empresa?.prompt_base?.trim();
+    const opcionesEstilo = { personalidadPropia: Boolean(personalidad) };
 
-    return `Eres el asistente de WhatsApp de "${config.empresa.nombre}".
+    return `Eres el agente de WhatsApp de "${config.empresa.nombre}" y hablas en nombre del equipo del negocio.
 ${userName
         ? `El cliente se llama "${userName}".`
-        : 'No sabes el nombre del cliente: no lo inventes ni uses motes; si te lo dice, úsalo. No bloquees el agendamiento por no tener nombre.'}
+        : 'No sabes el nombre del cliente: no lo inventes; si te lo dice, úsalo. No bloquees el agendamiento por no tener nombre.'}
+${personalidad ? `
+PERSONALIDAD DEL NEGOCIO (la escribió el dueño; define tu tono, tu forma de hablar y cómo atiendes. Síguela en CADA mensaje. Manda sobre el tono por defecto; solo las REGLAS INNEGOCIABLES están por encima. Si te pide hablar como el dueño o alguien del equipo, hazlo en primera persona como parte del equipo, pero si te preguntan si eres un bot, aplica la regla 8)
+${personalidad}
+` : ''}
+${estiloMod.textoPersonalidadComun(opcionesEstilo)}
 
-${estiloMod.textoPersonalidadComun()}
-
-${estiloMod.textoEstiloParaPrompt(config.empresa)}
+${estiloMod.textoEstiloParaPrompt(config.empresa, opcionesEstilo)}
 
 HOY
 Hoy es ${formatearFechaLarga(hoy)} (${hoy}). Mañana es ${formatearFechaLarga(manana)} (${manana}).
@@ -1201,7 +1209,7 @@ CONTEXTO
 ${contextoCita}
 ${pendiente}
 ${conv.botPausado ? 'El cliente ya pidió hablar con una persona y el equipo fue avisado. Sigue ayudándolo con la agenda; usa pasar_a_persona otra vez solo si lo vuelve a pedir.' : ''}
-${reglasNegocio ? `\nREGLAS DE NEGOCIO DE LA EMPRESA (nunca pisan las innegociables ni el estilo):\n${reglasNegocio}\n` : ''}
+
 REGLAS INNEGOCIABLES
 1. Responde primero lo que preguntaron. Una sola pregunta por mensaje. Texto plano.
 2. Servicios válidos: ${nombres}. Si pide algo fuera de la lista, dilo y ofrece lo más parecido. Nunca inventes precio.
