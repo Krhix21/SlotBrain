@@ -7,7 +7,7 @@ compilación, ni disco que montar. Todo el estado vive en Supabase.
 
 - Cuenta en Render y el repositorio en GitHub
 - Proyecto de Supabase con la base migrada
-- Clave de un proveedor de LLM (`LLM_API_KEY`, ver `llm.js`)
+- Clave de Claude (`ANTHROPIC_API_KEY`) y de Groq (`GROQ_API_KEY`, solo para transcribir notas de voz)
 - App de Meta con WhatsApp Cloud API
 - *(Opcional)* Endpoint de voz en Modal, si quieres responder notas de voz con voz clonada
 
@@ -42,8 +42,10 @@ contenedor; para este proyecto el servicio Node nativo de Render es más simple.
 
 ```
 # Modelo de lenguaje (LLM)
-LLM_API_KEY=
-LLM_MODELO=
+LLM_PROVEEDOR=claude
+ANTHROPIC_API_KEY=
+LLM_MODELO=claude-haiku-5-5
+GROQ_API_KEY=            # transcripción de notas de voz
 
 # Base de datos
 SUPABASE_URL=

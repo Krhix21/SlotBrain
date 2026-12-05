@@ -13,7 +13,7 @@
 // cliente escribió por voz; si escribió texto, responde texto.
 //
 // Variables de entorno:
-//   LLM_API_KEY     -> transcripción (ver llm.js)
+//   GROQ_API_KEY    -> transcripción con Whisper (ver llm.js; Claude no transcribe)
 //   MODAL_VOICE_URL -> URL del endpoint desplegado con
 //                      `py -m modal deploy voz_clonada.py`
 //                      (carpeta modal/ del repo). Sin esta var,
@@ -302,9 +302,9 @@ function guionizarParaVoz(texto) {
  * @returns {Promise<string|null>} texto, o null si no se pudo transcribir
  */
 async function transcribir(buffer, mimeType) {
-    const apiKey = require('./llm').apiKeyLLM();
+    const apiKey = require('./llm').apiKeyTranscripcion();
     if (!apiKey) {
-        console.warn('⚠️  Nota de voz ignorada: falta LLM_API_KEY en el entorno.');
+        console.warn('⚠️  Nota de voz ignorada: falta GROQ_API_KEY en el entorno (transcripción).');
         return null;
     }
 

@@ -80,7 +80,7 @@ const BOT_PRUEBA = {
 };
 
 // ── Utilidades ─────────────────────────────────────────────────
-const MODELO = 'openai/gpt-oss-120b'; // el mismo del bot, para el juez
+const { MODELO } = require(path.join(__dirname, '..', '..', 'llm')); // el mismo del agente, para el juez
 
 function fechaLarga(iso) {
     const [a, m, d] = iso.split('-').map(Number);

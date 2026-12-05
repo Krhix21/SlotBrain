@@ -119,18 +119,23 @@ propietario o staff (o el del profesional en su ficha).
 
 ### Modelo de lenguaje
 
-El proveedor y el modelo se configuran en un solo lugar: `llm.js`. El agente,
-la transcripción de voz y los evals toman de ahí la clave (`LLM_API_KEY`) y el
-modelo (`LLM_MODELO`). Para cambiar de proveedor se modifica solo
-`crearClienteLLM` en ese archivo, y los evals dicen si el nuevo modelo
-funciona igual de bien.
+El agente usa **Claude Haiku 5.5** (`claude-haiku-5-5`): el modelo más
+económico de Claude ($0,10 / $0,50 por millón de tokens de entrada / salida),
+rápido y bueno usando herramientas. Todo se configura en `llm.js`, que habla con
+la API de Claude mediante el SDK oficial (`@anthropic-ai/sdk`); el agente y los
+evals no cambian si se cambia de proveedor (`LLM_PROVEEDOR=groq` vuelve a
+Groq). Las notas de voz se siguen transcribiendo con Groq Whisper, porque
+Claude no transcribe audio.
 
 ### Variables de entorno
 
 | Variable | Para qué |
 |---|---|
-| `LLM_API_KEY` | Clave del proveedor del modelo de lenguaje (también transcribe las notas de voz) |
-| `LLM_MODELO` | *(opcional)* Modelo de chat. Por defecto `openai/gpt-oss-120b` |
+| `ANTHROPIC_API_KEY` | Clave de Claude (modelo de lenguaje del agente) |
+| `LLM_PROVEEDOR` | *(opcional)* `claude` o `groq`. Por defecto `claude` si hay `ANTHROPIC_API_KEY` |
+| `LLM_MODELO` | *(opcional)* Por defecto `claude-haiku-5-5` |
+| `LLM_ESFUERZO` | *(opcional, Claude)* `low` / `medium` / `high`. Por defecto `low` |
+| `GROQ_API_KEY` | Transcripción de notas de voz (Whisper) |
 | `SUPABASE_URL` / `SUPABASE_KEY` | Base de datos |
 | `META_VERIFY_TOKEN` | Lo eliges tú; debe coincidir con el de Meta |
 | `META_APP_SECRET` | Verifica la firma de cada webhook |
