@@ -34,7 +34,7 @@ mano.
    profesional. Si no tienes el número del profesional a mano, envía el mensaje
    al número de prueba desde cualquier cuenta que tenga la conversación abierta
    con él.
-2. Verifica que llegó. A partir de ahí, el bot puede responderle freely durante
+2. Verifica que llegó. A partir de ahí, el agente puede responderle freely durante
    24 horas.
 
 Si no aparece en la lista de destinatarios permitidos, el número no está
@@ -57,12 +57,12 @@ Escribe al número de prueba desde el WhatsApp del cliente.
 **1. Saludo y nombre**
 ```
 Cliente: hola
-Bot:     ¡Hola! Bienvenido a Xheros Barber 👋 Soy tu asesor virtual, ¿cómo te llamas?
+Agente:     ¡Hola! Bienvenido a Xheros Barber 👋 Soy tu asesor virtual, ¿cómo te llamas?
 Cliente: soy Ana
-Bot:     ¡Mucho gusto, Ana! ¿En qué te ayudo hoy?
+Agente:     ¡Mucho gusto, Ana! ¿En qué te ayudo hoy?
 ```
 
-Si el bot no te pide el nombre, es que ya había una conversación guardada.
+Si el agente no te pide el nombre, es que ya había una conversación guardada.
 Bórrala desde Supabase para empezar limpio:
 
 ```sql
@@ -73,9 +73,9 @@ DELETE FROM conversaciones WHERE telefono_cliente = '573XXXXXXXXX';
 
 ```
 Cliente: quiero un corte
-Bot:     ¿Para qué día te gustaría?
+Agente:     ¿Para qué día te gustaría?
 Cliente: el jueves
-Bot:     Estos son los horarios libres para Corte clásico el jueves 1 de octubre:
+Agente:     Estos son los horarios libres para Corte clásico el jueves 1 de octubre:
          • 09:00
          • 09:30
          ...
@@ -89,7 +89,7 @@ nada.
 
 ```
 Cliente: sí
-Bot:     ¡Listo Ana! Tu cita de Corte clásico quedó agendada para el 1 de
+Agente:     ¡Listo Ana! Tu cita de Corte clásico quedó agendada para el 1 de
          octubre a las 09:00 con Crhistian. Te esperamos en Xheros Barber.
 ```
 
@@ -112,7 +112,7 @@ ORDER BY creado_en DESC;
 
 ```
 Cliente: quiero cancelar
-Bot:     Listo Ana, tu cita del 01/10 a las 09:00 quedó cancelada.
+Agente:     Listo Ana, tu cita del 01/10 a las 09:00 quedó cancelada.
 ```
 
 La cita debe quedar en `cancelada` y esa hora volver a ofrecerse.
@@ -126,7 +126,7 @@ que se solape con una hora libre. Después pide esa misma hora:
 Cliente: el jueves a las 09:00
 ```
 
-El bot **no debe** ofrecerla. Si la ofrece, hay un problema en el cálculo de
+El agente **no debe** ofrecerla. Si la ofrece, hay un problema en el cálculo de
 disponibilidad.
 
 **7. Dos clientes a la vez**
@@ -138,7 +138,7 @@ uno debe tener su propia conversación: la clave es
 ## Comprobaciones en Supabase
 
 ```sql
--- Lo que dijo el bot, tal como se guardó
+-- Lo que dijo el agente, tal como se guardó
 SELECT telefono_cliente, user_name,
        jsonb_array_length(mensajes) AS mensajes
 FROM conversaciones
@@ -160,7 +160,7 @@ número entre 1 y 6 (el tope), y en las citas `telefono_cliente`, `servicio_id`,
 
 | Prueba | Resultado esperado |
 |---|---|
-| Fecha en el pasado | El bot avisa y ofrece lo más cercano |
+| Fecha en el pasado | El agente avisa y ofrece lo más cercano |
 | Servicio inexistente | Dice cuáles son los válidos, no inventa uno |
 | Cliente pide cancelar sin tener cita | "No encontré ninguna cita tuya" |
 | Profesional inactivo o sin horario ese día | No ofrece horas de ese profesional |
@@ -183,7 +183,7 @@ las que te sirvan de evidencia y borra el resto.
 
 ## Si algo falla
 
-1. Mira los logs del servicio en Render. Cada paso del bot deja una línea:
+1. Mira los logs del servicio en Render. Cada paso del agente deja una línea:
    qué herramienta llamó, qué resultado tuvo, si la cita se creó o se rechazó.
 2. `GET /health` confirma que Supabase responde.
 3. Si un mensaje no genera respuesta, revisa si el número está en
