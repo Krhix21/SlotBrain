@@ -756,7 +756,8 @@ async function procesarToolCall({ nombre, argsCrudos, config, bot, conv, telefon
                 config,
                 servicio,
                 fechaPedida,
-                userName
+                userName,
+                respuestasRecientes: respuestasRecientesBot(conv)
             });
             if (oferta.pending) {
                 guardarPending(conv, {
@@ -1027,6 +1028,11 @@ function leerPendingOferta(conv) {
 // lista" o "no gracias" también cuentan (esConfirmacionAfirmativa
 // estricta los dejaría caer al modelo, que no conoce la oferta).
 // Ojo: (?![a-z0-9]) y no \b — tras "í" el \b no funciona en JS.
+/** Últimos mensajes del bot al cliente (para no repetir lo mismo). */
+function respuestasRecientesBot(conv, cuantos = 3) {
+    return (conv?.mensajes || []).filter(m => m.role === 'assistant').slice(-cuantos).map(m => m.content);
+}
+
 function respuestaListaAfirmativa(texto) {
     return /^(s[ií]|si|claro|dale|ok|okey|va|de una|listo|perfecto|ap[úu]ntame|an[óo]tame|d[eé]jame)(?![a-z0-9])/i
         .test(String(texto || '').trim())
@@ -1135,7 +1141,10 @@ REGLAS INNEGOCIABLES
 6. Fecha pasada: no llames ver_slots; el sistema ya la corta. Ofrece hoy o mañana.
 7. Cancelar → cancelar_cita. Mover cita existente → modificar_cita (nunca agendar encima).
 8. Si preguntan si eres un bot, dilo con honestidad: eres el asistente virtual del negocio.
-9. Si piden hablar con una persona, indícalo; el sistema avisará al dueño.`;
+9. Si piden hablar con una persona, indícalo; el sistema avisará al dueño.
+10. Privacidad: nunca compartas nombres, teléfonos ni citas de otros clientes, ni la agenda interna del ${terminologiaDe(config.empresa).profesional_singular}. Si te lo piden, explica con amabilidad que es por privacidad y ofrece los horarios libres (sin llamar herramientas para eso).
+11. Si el cliente saluda ("hola", "buenas noches"), devuelve el saludo en pocas palabras antes de lo demás.
+12. Si el cliente insiste en un día sin cupo, reconoce lo que pidió y no repitas el mismo mensaje.`;
 }
 
 // ============================================================
@@ -1492,9 +1501,14 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
                 userName,
                 textoCliente: texto
             });
+            // Cuando responde una herramienta (texto armado por código), el
+            // saludo y la nota de privacidad no pasan por el modelo.
+            respuestaFinal = ofertas.anteponerCortesia(texto, respuestaFinal);
             conv.fallosEntendimiento = 0;
         } else {
             respuestaFinal = limpiarTexto(salida.content);
+            // El modelo a veces olvida la regla de privacidad: se garantiza aquí.
+            if (respuestaFinal) respuestaFinal = ofertas.anteponerCortesia(texto, respuestaFinal, { saludar: false });
             if (!respuestaFinal || /no (pude|logré) entender|me lo repites/i.test(respuestaFinal)) {
                 conv.fallosEntendimiento = (conv.fallosEntendimiento || 0) + 1;
                 if (!respuestaFinal) respuestaFinal = '¿Me lo repites?';
