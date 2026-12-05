@@ -200,18 +200,20 @@
            Un foco (spotlight) se mueve al elemento de cada paso; el fondo
            oscuro lo da la sombra gigante del propio foco, así el elemento
            iluminado se ve normal. La tarjeta explica el paso y se posiciona
-           cerca del objetivo sin taparlo. */
+           cerca del objetivo sin taparlo.
+           El recorrido usa el ámbar de SLOTBRAIN fijo (no var(--brand)):
+           es la voz del producto y no cambia con la marca de la empresa. */
         #tourFondo { position: fixed; inset: 0; z-index: 205; }
         #tourSpotlight {
             position: fixed; z-index: 206; border-radius: 12px;
             box-shadow: 0 0 0 9999px rgba(0,0,0,0.72);
-            border: 2px solid var(--brand);
+            border: 2px solid #f59e0b;
             pointer-events: none;
             transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
         }
         #tourTarjeta {
             position: fixed; z-index: 207; width: min(340px, calc(100vw - 1.5rem));
-            background: #16161c; border: 1px solid var(--brand-line); border-radius: 14px;
+            background: #16161c; border: 1px solid rgba(245,158,11,0.25); border-radius: 14px;
             padding: 1rem 1.1rem; box-shadow: 0 18px 50px rgba(0,0,0,0.6);
         }
         #tourTarjeta h4 { color: #fff; font-size: 0.9rem; font-weight: 700; margin: 0 0 6px; }
@@ -223,7 +225,7 @@
         .tour-omitr:hover { color: #9ca3af; }
         .tour-ghost { background: none; border: 1px solid #2a2a35; color: #9ca3af; padding: 6px 12px; }
         .tour-ghost:hover { color: #fff; border-color: #3a3a4a; }
-        .tour-next { background: var(--brand); border: none; color: var(--brand-ink); font-weight: 600; padding: 6px 14px; }
+        .tour-next { background: #f59e0b; border: none; color: #0a0a0b; font-weight: 600; padding: 6px 14px; }
 
         /* ══ RESPONSIVE MÓVIL ══════════════════════════════════════════
            El panel usa estilos inline por todas partes (histórico del
@@ -1775,10 +1777,18 @@ async function cargarInicioHoy() {
 
     const fila = c => {
         const est = COLORES_ESTADO[c.estado] || COLORES_ESTADO.agendada;
-        return `<div style="display:flex; align-items:center; gap:10px; padding:0.55rem 0.75rem; border-radius:8px; background:rgba(255,255,255,0.03);">
-            <span style="font-family:monospace; color:var(--brand-text); font-size:0.78rem; flex-shrink:0;">${escHtml(c.hora)}</span>
-            <span style="font-size:0.8rem; color:#f0f0f0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(c.nombre_cliente || 'Sin nombre')}</span>
-            <span style="margin-left:auto; flex-shrink:0; padding:2px 8px; border-radius:99px; font-size:0.62rem; background:${est.bg}; border:1px solid ${est.bd}; color:${est.fg};">${escHtml(c.estado)}</span>
+        // Si el cliente no dio nombre, el teléfono hace de identificador.
+        const quien = c.nombre_cliente || c.telefono_cliente || 'Cliente';
+        return `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:rgba(255,255,255,0.03);">
+            <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                <span style="font-family:monospace; color:var(--brand-text); font-size:0.78rem; flex-shrink:0;">${escHtml(c.hora)}</span>
+                <span style="font-size:0.8rem; color:#f0f0f0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(quien)}</span>
+                <span style="margin-left:auto; flex-shrink:0; padding:2px 8px; border-radius:99px; font-size:0.62rem; background:${est.bg}; border:1px solid ${est.bd}; color:${est.fg};">${escHtml(estadoBonito(c.estado))}</span>
+            </div>
+            <div style="display:flex; gap:14px; font-size:0.68rem; color:#6b7280; margin:3px 0 0 46px; flex-wrap:wrap;">
+                <span><i class="fas fa-calendar" style="margin-right:4px;"></i>${escHtml(c.fecha)}</span>
+                ${c.telefono_cliente && c.nombre_cliente ? `<span><i class="fab fa-whatsapp" style="margin-right:4px;"></i>${escHtml(c.telefono_cliente)}</span>` : ''}
+            </div>
         </div>`;
     };
 
@@ -3546,6 +3556,13 @@ const COLORES_ESTADO = {
     no_asistio:  { bg: 'rgba(107,114,128,0.12)',bd: 'rgba(107,114,128,0.3)',fg: '#9ca3af' }
 };
 
+/** Estado legible para la UI: mayúscula inicial ("Confirmada"). En la
+    base los estados viven en minúscula y así deben quedarse. */
+function estadoBonito(estado) {
+    const s = String(estado || '');
+    return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 function poblarSelectorEmpresaCitas() {
     const sel = document.getElementById('selectorEmpresaCitas');
     const propia = empresaIdActual();
@@ -4007,7 +4024,7 @@ function tarjetaCitaHtml(c) {
             <div style="min-width:0; flex:1;">
                 <div style="display:flex; align-items:center; gap:8px; margin-bottom:5px; flex-wrap:wrap;">
                     <h4 style="font-size:0.9rem; font-weight:700; color:#fff; margin:0;">${escHtml(c.nombre_cliente || 'Sin nombre')}</h4>
-                    <span style="padding:2px 8px; border-radius:99px; font-size:0.68rem; background:${estilo.bg}; border:1px solid ${estilo.bd}; color:${estilo.fg};">${escHtml(c.estado)}</span>
+                    <span style="padding:2px 8px; border-radius:99px; font-size:0.68rem; background:${estilo.bg}; border:1px solid ${estilo.bd}; color:${estilo.fg};">${escHtml(estadoBonito(c.estado))}</span>
                     ${fallidos.map(([clave, v]) => `
                         <span class="badge-red" title="${escHtml(v.motivo || '')}" style="padding:2px 8px; border-radius:99px; font-size:0.68rem; cursor:help;">
                             <i class="fas fa-triangle-exclamation"></i> recordatorio ${escHtml(clave)} fallido
@@ -4026,7 +4043,7 @@ function tarjetaCitaHtml(c) {
             </div>
             <select onchange="cambiarEstadoCita('${c.id}', this.value)" style="background:#16161c; border:1px solid #2a2a35; color:#9ca3af; padding:6px 8px; border-radius:8px; font-size:0.74rem; cursor:pointer; flex-shrink:0;">
                 ${['agendada','confirmada','completada','cancelada','no_asistio'].map(s =>
-                    `<option value="${s}" ${s === c.estado ? 'selected' : ''}>${s}</option>`).join('')}
+                    `<option value="${s}" ${s === c.estado ? 'selected' : ''}>${estadoBonito(s)}</option>`).join('')}
             </select>
         </div>
     </div>`;
