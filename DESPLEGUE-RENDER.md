@@ -9,7 +9,6 @@ compilación, ni disco que montar. Todo el estado vive en Supabase.
 - Proyecto de Supabase con la base migrada
 - Clave de un proveedor de LLM (`LLM_API_KEY`, ver `llm.js`)
 - App de Meta con WhatsApp Cloud API
-- *(Opcional)* Google Cloud con la API de Calendar, si usarás `GOOGLE_CALENDAR_ON=true`
 - *(Opcional)* Endpoint de voz en Modal, si quieres responder notas de voz con voz clonada
 
 ## 1. Base de datos
@@ -57,18 +56,10 @@ META_PHONE_NUMBER_ID=
 META_WHATSAPP_TOKEN=
 APP_ENCRYPTION_KEY=
 
-# Google Calendar (opcional)
-GOOGLE_CALENDAR_ON=false
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-GOOGLE_REDIRECT_URI=https://tu-servicio.onrender.com/auth/google/callback
-SECRETO_ENLACE=
-
 # Voz clonada (opcional)
 MODAL_VOICE_URL=
 
 # Servidor y panel
-PUBLIC_URL=https://tu-servicio.onrender.com
 ADMIN_USER=
 ADMIN_PASSWORD=
 ```
@@ -84,15 +75,10 @@ Notas:
 - **`ADMIN_USER` / `ADMIN_PASSWORD`:** solo crean el superadmin la primera vez,
   cuando la tabla `usuarios_admin` está vacía. Después los usuarios se manejan
   desde el panel o con `npm run crear-usuario`.
-- **`GOOGLE_CALENDAR_ON=false`:** el bot usa los horarios del panel y la base
-  de datos. Con `true` sincroniza con el Google Calendar de cada profesional.
-- **`SECRETO_ENLACE`:** firma los enlaces para vincular Google Calendar. Si
-  queda vacío se usa `GOOGLE_CLIENT_SECRET`; si no hay ninguno, el panel no
-  genera enlaces.
 - **`MODAL_VOICE_URL` vacío:** las notas de voz se entienden igual, pero se
   responden por texto.
 
-Genera `APP_ENCRYPTION_KEY` y `SECRETO_ENLACE` con:
+Genera `APP_ENCRYPTION_KEY` con:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
@@ -110,19 +96,7 @@ Meta hace un GET para verificar y luego un POST por cada mensaje. El servidor
 responde 200 de inmediato, procesa en segundo plano y verifica la firma con
 `META_APP_SECRET`.
 
-## 6. Google Cloud (solo con Calendar activo)
-
-En **Authorized redirect URIs** agrega exactamente:
-
-```
-https://tu-servicio.onrender.com/auth/google/callback
-```
-
-Mientras la app de Google esté en modo **Testing**, solo pueden autorizar los
-correos en *Test users* y los `refresh_token` caducan a los 7 días. Para uso
-real, publica la app.
-
-## 7. Primer arranque
+## 6. Primer arranque
 
 El log debe mostrar algo así:
 
@@ -165,11 +139,9 @@ El número se guardó con otro formato. La tabla guarda solo dígitos, con códi
 de país y sin `+`. Ej.: `573001234567`.
 
 **El bot responde pero no ofrece horas**
-- Sin Calendar (`GOOGLE_CALENDAR_ON=false`): revisa el horario de la empresa
-  o del profesional y que el servicio tenga duración.
-- Con Calendar: el profesional no tiene Google enlazado
-  (`⚠️ N profesional(es) sin Google Calendar` en el log). El bot prefiere no
-  ofrecer horas que no puede verificar.
+Revisa el horario de la empresa o del profesional, que el profesional esté
+activo y que el servicio tenga duración. Si el log dice `No pude leer la
+agenda`, es un error al consultar Supabase.
 
 **El dueño escribe y el bot lo trata como cliente**
 Registra su teléfono en el panel (usuario propietario/staff o ficha del
@@ -185,6 +157,3 @@ profesional), con código de país.
 | 131030 | Número de prueba: el destinatario no está en la lista permitida |
 | 190 | Token de Meta inválido o vencido: genera uno nuevo |
 
-**El token de Google dejó de funcionar**
-Con la app de Google en modo Testing, los `refresh_token` caducan a los 7
-días. Vuelve a enlazar el calendario desde el panel o publica la app.

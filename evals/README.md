@@ -26,7 +26,6 @@ Los resultados se guardan en `evals/resultados/` (ignorado por git).
 ## Seguridad de las pruebas con base real
 
 - Solo usan la empresa "Clinica Sonrisa Dental (PRUEBA)" y rechazan Xheros.
-- Fuerzan `GOOGLE_CALENDAR_ON=false`: nada llega a un Google Calendar.
 - Usan teléfonos falsos (`5797…`, `5798…`, `5799…`) y números de bot inertes.
 - `conversacion/dueno.js` usa un reloj simulado en 2030 para no chocar con
   citas reales, y borra dueño, profesionales, citas, bloqueos, auditoría y

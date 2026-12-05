@@ -61,7 +61,7 @@ function listaHoras(horas) {
  * tiene horario ese día de la semana. Si abre pero no hay horas, está lleno.
  */
 async function diaCerrado(empresa, fecha) {
-    const trabajadores = await disponibilidad.obtenerTrabajadores(empresa.id, false);
+    const trabajadores = await disponibilidad.obtenerTrabajadores(empresa.id);
     if (!trabajadores.length) return disponibilidad.ventanasDelDia({}, empresa, fecha).length === 0;
     return trabajadores.every(t => disponibilidad.ventanasDelDia(t, empresa, fecha).length === 0);
 }

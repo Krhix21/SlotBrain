@@ -4,9 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
 
-const { setupAuthRoutes } = require('./auth');
 const { setupAdminRoutes } = require('./admin');
-const botState = require('./botState');
 const bot = require('./bot');
 const numeros = require('./numeros');
 const notificaciones = require('./notificaciones');
@@ -24,12 +22,7 @@ app.use(express.json({
 }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-setupAuthRoutes(app);
 setupAdminRoutes(app);
-
-app.get('/api/estado', (req, res) => {
-    res.json(botState.getState());
-});
 
 app.get('/health', async (req, res) => {
     try {
@@ -44,7 +37,7 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'landing.html'));
 });
 
-// Páginas legales (requisito de verificación OAuth de Google)
+// Páginas legales
 app.get('/privacidad', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'privacidad.html'));
 });

@@ -7,7 +7,7 @@
 // ============================================================
 
 const { createClient } = require('@supabase/supabase-js');
-const calendar = require('./calendar');
+const agenda = require('./agenda');
 const disponibilidad = require('./disponibilidad');
 const {
     formatearFechaLarga,
@@ -249,9 +249,9 @@ async function aplicarEstados({ empresa, rol, citas, estado }) {
     const resultados = [];
     for (const cita of citas) {
         if (estado === 'cancelada') {
-            const trabajadores = await disponibilidad.obtenerTrabajadores(empresa.id, false);
+            const trabajadores = await disponibilidad.obtenerTrabajadores(empresa.id);
             const trabajador = trabajadores.find(t => t.id === cita.trabajador_id) || null;
-            const r = await calendar.cancelarCita({
+            const r = await agenda.cancelarCita({
                 empresa,
                 trabajador,
                 cita,

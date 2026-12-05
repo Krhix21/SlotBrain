@@ -10,9 +10,10 @@
 --   · Un número de WhatsApp pertenece a una EMPRESA (numeros_bot),
 --     no a un trabajador. Por eso un mismo número puede atender a
 --     varios profesionales.
---   · Cada profesional tiene su propio Google Calendar (refresh_token).
+--   · Agenda propia: no hay calendario externo (Google Calendar se
+--     retiró en la migración v13).
 --   · Los horarios se calculan de verdad: horario de la empresa, override
---     del profesional, bloques de librebusy y ausencias registradas.
+--     del profesional, citas vigentes y ausencias registradas.
 --   · El estado conversacional vive en la base, no en un JSON en disco.
 --   · El webhook deduplica por message_id.
 -- ============================================================
@@ -91,9 +92,6 @@ CREATE TABLE IF NOT EXISTS servicios (
 -- Varios NULL en una columna UNIQUE es válido en PostgreSQL, así que
 -- el índice único no estorba.
 --
--- `correo` y `refresh_token` los escribe únicamente el callback de
--- Google (auth.js), nunca el panel de administración.
---
 -- `horario` y `slot_minutos` en NULL = heredar los de la empresa.
 -- ════════════════════════════════════════════════════════════
 
@@ -102,7 +100,6 @@ CREATE TABLE IF NOT EXISTS trabajadores (
     telefono_bot TEXT UNIQUE,
     telefono TEXT,
     correo TEXT,
-    refresh_token TEXT,
     empresa_id UUID REFERENCES empresas(id) ON DELETE SET NULL,
     nombre TEXT,
     horario JSONB,
@@ -153,9 +150,8 @@ CREATE TABLE IF NOT EXISTS bloqueos (
 -- ════════════════════════════════════════════════════════════
 -- 7) Citas
 --
--- Esta tabla es la fuente de verdad. Cancelar y mover se hacen por
--- `id` y `evento_google_id`, nunca buscando por el nombre del cliente
--- dentro del calendario.
+-- Esta tabla es la fuente de verdad (agenda propia). Cancelar y mover
+-- se hacen por `id`, nunca buscando por el nombre del cliente.
 --
 -- `inicio_utc` es el instante real en UTC; `fecha` + `hora` son la
 -- hora de pared en la zona de la empresa.
@@ -173,7 +169,6 @@ CREATE TABLE IF NOT EXISTS citas (
     hora TEXT NOT NULL,
     duracion_minutos INT,
     inicio_utc TIMESTAMP WITH TIME ZONE,
-    evento_google_id TEXT,
     estado TEXT DEFAULT 'agendada',
     canal TEXT DEFAULT 'whatsapp',
     cancelado_por TEXT,

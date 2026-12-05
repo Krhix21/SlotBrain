@@ -9,7 +9,7 @@ porque Meta no cobra las conversaciones con el número de prueba.
 | Pieza | Qué es | Para qué |
 |---|---|---|
 | Número de prueba de Meta | El que aparece en WhatsApp → API Setup | Es el que puede escribirte gratis, sin plantillas |
-| Profesional | Tu propia cuenta de Google Calendar | Para tener un `refresh_token` real |
+| Profesional | Un profesional creado en el panel, con horario | Para tener a quién agendarle |
 | Cliente | Otro número de WhatsApp | Para probar desde el otro lado |
 
 El número de prueba y el número del profesional **no tienen por qué ser el
@@ -23,10 +23,6 @@ Tener a la mano:
 - El `Phone Number ID` y el token de acceso de Meta.
 - El webhook apuntando al servicio desplegado y verificado.
 - `META_APP_SECRET` en las variables de entorno.
-- La app de Google Cloud con `https://tu-dominio/auth/google/callback` en los
-  redirect URIs autorizados.
-- El correo de Google del profesional en *Test users* de la pantalla de
-  consentimiento.
 
 ## Abrir la ventana de 24 horas
 
@@ -50,11 +46,9 @@ registrado todavía.
 2. En **Números**, registra el número de prueba con código de país y sin `+`,
    más su `phone_number_id`.
 3. En **Profesionales**, crea uno, ponle nombre y asígnale la empresa.
-4. Copia su **enlace de Calendar**, ábrelo, autoriza tu cuenta de Google y
-   espera la pantalla de éxito.
-5. En **Servicios**, crea al menos uno con duración (por ejemplo *Corte
+4. En **Servicios**, crea al menos uno con duración (por ejemplo *Corte
    clásico*, 60 minutos).
-6. En el profesional, deja **Servicios** sin marcar nada para que ofrezca todos.
+5. En el profesional, deja **Servicios** sin marcar nada para que ofrezca todos.
 
 ## Recorrido de prueba
 
@@ -99,8 +93,8 @@ Bot:     ¡Listo Ana! Tu cita de Corte clásico quedó agendada para el 1 de
          octubre a las 09:00 con Crhistian. Te esperamos en Xheros Barber.
 ```
 
-Ahora sí debe existir una fila en `citas` **y** un evento en el Google Calendar
-del profesional.
+Ahora sí debe existir una fila en `citas` (la agenda propia es la única
+fuente de verdad) y la cita debe verse en la sección **Citas** del panel.
 
 **4. Verificar que no se agendó dos veces**
 
@@ -108,7 +102,7 @@ Este era un bug real de la versión 1. Confirma en Supabase que hay una sola
 cita para ese cliente:
 
 ```sql
-SELECT fecha, hora, estado, evento_google_id
+SELECT fecha, hora, estado, canal
 FROM citas
 WHERE telefono_cliente = '573XXXXXXXXX'
 ORDER BY creado_en DESC;
@@ -121,12 +115,12 @@ Cliente: quiero cancelar
 Bot:     Listo Ana, tu cita del 01/10 a las 09:00 quedó cancelada.
 ```
 
-El evento debe desaparecer del calendario y la cita quedar en `cancelada`.
+La cita debe quedar en `cancelada` y esa hora volver a ofrecerse.
 
 **6. Slot tomado por un tercero**
 
-Agenda con el cliente una hora, y a mano crea en el Google Calendar del
-profesional un evento que se solape. Después pide esa misma hora de nuevo:
+Desde el panel crea a mano una cita (o una **Ausencia**) para el profesional
+que se solape con una hora libre. Después pide esa misma hora:
 
 ```
 Cliente: el jueves a las 09:00
@@ -169,8 +163,8 @@ número entre 1 y 6 (el tope), y en las citas `telefono_cliente`, `servicio_id`,
 | Fecha en el pasado | El bot avisa y ofrece lo más cercano |
 | Servicio inexistente | Dice cuáles son los válidos, no inventa uno |
 | Cliente pide cancelar sin tener cita | "No encontré ninguna cita tuya" |
-| Profesional sin calendario enlazado | No ofrece ninguna hora, lo dice en el log |
-| Desconectar el calendario a mitad de uso | La cita falla con un mensaje claro, no se cuelga |
+| Profesional inactivo o sin horario ese día | No ofrece horas de ese profesional |
+| Confirmar una hora que otro tomó entre tanto | Responde que alguien más la acaba de tomar y no agenda |
 
 ## Limpieza
 
@@ -191,12 +185,10 @@ las que te sirvan de evidencia y borra el resto.
 
 1. Mira los logs del servicio en Render. Cada paso del bot deja una línea:
    qué herramienta llamó, qué resultado tuvo, si la cita se creó o se rechazó.
-2. `GET /api/estado` dice cuántos calendarios se enlazaron en esta sesión
-   (no dice cuáles: es una ruta sin autenticación).
-3. `GET /health` confirma que Supabase responde.
-4. Si un mensaje no genera respuesta, revisa si el número está en
+2. `GET /health` confirma que Supabase responde.
+3. Si un mensaje no genera respuesta, revisa si el número está en
    `numeros_bot` y activo. Un número inactivo se descarta en silencio a
    propósito.
-5. Para que un reintento de Meta vuelva a intentar un mensaje que falló, su
+4. Para que un reintento de Meta vuelva a intentar un mensaje que falló, su
    reserva tiene que estar libre. Si crees que quedó una a medias:
    `SELECT * FROM mensajes_webhook;` y luego `DELETE FROM mensajes_webhook;`

@@ -7,12 +7,12 @@
 
 Bot/agente de WhatsApp (Meta **Cloud API**) que:
 
-1. **Modo cliente:** agenda citas con LLM (configurable en `llm.js`) + Google Calendar.
+1. **Modo cliente:** agenda citas con LLM (configurable en `llm.js`) sobre la agenda propia (Supabase).
 2. **Modo dueno/staff:** el propietario o staff escribe al mismo numero del negocio y opera la agenda (ver citas, marcar estados, bloqueos).
 
 Multi-empresa y multi-nicho en un solo despliegue. Deploys: Render.
 
-Stack: Node 18+, Express, `@supabase/supabase-js`, `googleapis`, cliente LLM (`llm.js`), `dotenv`. Sin TypeScript.
+Stack: Node 18+, Express, `@supabase/supabase-js`, cliente LLM (`llm.js`), `dotenv`. Sin TypeScript.
 
 ## 2. Flujo de un mensaje
 
@@ -41,8 +41,8 @@ El numero de WhatsApp identifica a la **empresa** (`numeros_bot`).
 | `roles.js` | Match telefono/BSUID -> rol (codigo pais via `politicas.codigo_pais`) |
 | `notificaciones.js` | Recordatorios + pending_reminder + digest matutino + avisarDueno |
 | `conversaciones.js` | Estado en Supabase; identidad telefono o BSUID |
-| `calendar.js` | CRUD citas + Google; soporta `bsuid` en citas |
-| `disponibilidad.js` | Slots / freebusy / bloqueos |
+| `agenda.js` | CRUD de citas (agenda propia); soporta `bsuid` en citas |
+| `disponibilidad.js` | Slots = horario − citas vigentes − bloqueos |
 | `whatsappCloud.js` | Graph API; `normalizarTelefono({codigoPaisDefault})`; `esBsuid` |
 | `admin.js` + `public/admin.html` | Panel multitenant; telefono del dueno para el agente |
 | `supabase-migracion-v9-agente-dueno.sql` | telefono/bsuid admin, pending_*, auditoria_agente |
@@ -60,17 +60,15 @@ El numero de WhatsApp identifica a la **empresa** (`numeros_bot`).
 ## 5. Reglas invariables
 
 1. Dedup webhook por INSERT; liberar si falla el proceso.
-2. Siempre `confirmarSlot` antes de escribir en Google.
-3. freebusy con `requestBody`; 1 llamada por trabajador.
-4. `servicios_trabajadores` vacia = ese profesional ofrece todos.
-5. Calendario ilegible != dia lleno (`inaccesible`).
-6. `refresh_token`/`correo` solo desde OAuth Google.
-7. PUT panel con `soloCampos`.
-8. Tras editar empresa/numeros: invalidar caches (`bot`, `numeros`, `roles`).
-9. Firma webhook con `timingSafeEqual`.
-10. Telefonos del panel: normalizar con codigo de pais; match exacto.
-11. Acciones destructivas/masivas del dueno: confirmacion via `pending_owner_action`.
-12. Dueno: no activar username de WhatsApp (o el match por telefono falla).
+2. Siempre `confirmarSlot` antes de guardar o mover una cita.
+3. `servicios_trabajadores` vacia = ese profesional ofrece todos.
+4. Agenda ilegible (error de base) != dia lleno (`inaccesible`).
+5. PUT panel con `soloCampos`.
+6. Tras editar empresa/numeros: invalidar caches (`bot`, `numeros`, `roles`).
+7. Firma webhook con `timingSafeEqual`.
+8. Telefonos del panel: normalizar con codigo de pais; match exacto.
+9. Acciones destructivas/masivas del dueno: confirmacion via `pending_owner_action`.
+10. Dueno: no activar username de WhatsApp (o el match por telefono falla).
 
 ## 6. Huecos / follow-ups
 

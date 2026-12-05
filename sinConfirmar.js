@@ -10,7 +10,7 @@
 //    de espera. ¿Libero el turno? SÍ / NO"
 //
 // Con SÍ: se cancela la cita, se avisa al cliente, y el hueco pasa
-// solo a la lista de espera (calendar.cancelarCita → revisarLiberacion).
+// solo a la lista de espera (agenda.cancelarCita → revisarLiberacion).
 // Con NO: la cita sigue igual. Si el cliente confirma antes, no se
 // libera nada.
 //
@@ -281,11 +281,11 @@ async function liberar({ empresa, rol, citaId }) {
     }
 
     const disponibilidad = require('./disponibilidad');
-    const calendar = require('./calendar');
-    const trabajador = (await disponibilidad.obtenerTrabajadores(empresa.id, false))
+    const agenda = require('./agenda');
+    const trabajador = (await disponibilidad.obtenerTrabajadores(empresa.id))
         .find(t => t.id === cita.trabajador_id) || null;
 
-    const r = await calendar.cancelarCita({
+    const r = await agenda.cancelarCita({
         empresa, trabajador, cita,
         canceladoPor: rol?.tipo || 'sistema',
         motivo: 'no confirmó a tiempo'

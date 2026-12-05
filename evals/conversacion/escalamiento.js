@@ -18,7 +18,6 @@
 const path = require('path');
 const raiz = path.join(__dirname, '..', '..');
 require('dotenv').config({ path: path.join(raiz, '.env') });
-process.env.GOOGLE_CALENDAR_ON = 'false';
 
 const fs = require('fs');
 const { createClient } = require('@supabase/supabase-js');
