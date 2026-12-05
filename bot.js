@@ -950,17 +950,23 @@ async function manejarRespuestaRecordatorio({ texto, conv, config, telefonoClien
     if (!pendiente) return null;
 
     if (esConfirmacionAfirmativa(texto) && !esNegacion(texto)) {
-        const { error } = await supabase
+        const { data: confirmadas, error } = await supabase
             .from('citas')
             .update({ estado: 'confirmada' })
             .eq('id', pendiente.citaId)
-            .in('estado', ['agendada', 'confirmada']);
+            .in('estado', ['agendada', 'confirmada'])
+            .select('id');
 
         conv.pendingReminder = null;
 
         if (error) {
             console.error('❌ Confirmar recordatorio:', error.message);
             return 'No pude confirmar tu cita ahora. ¿Lo intentamos de nuevo?';
+        }
+        if (!confirmadas || !confirmadas.length) {
+            // La cita ya no estaba vigente (por ejemplo, se liberó por falta
+            // de confirmación): no decir "confirmada".
+            return 'Esa cita ya no está apartada. ¿Quieres que te busque otro horario?';
         }
 
         await notificaciones.registrarRespuestaCliente(pendiente.citaId, 'si');
@@ -1215,8 +1221,8 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
                 return;
             }
             if (pendingOwner && esNegacion(texto)) {
-                conv.pendingOwnerAction = null;
-                await enviar('Ok, no hago ese cambio.');
+                const r = await agenteDueno.rechazarPendingOwner({ conv });
+                await enviar(r.mensaje);
                 await persistir();
                 return;
             }

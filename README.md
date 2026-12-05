@@ -18,6 +18,10 @@ Cloud API · cualquier LLM (configurable en `llm.js`) · Supabase · Google Cale
   confirmada) o NO (el bot ofrece reagendar).
 - ⏳ **Lista de espera:** si la hora que quiere está ocupada y se libera, el
   primero de la lista recibe la oferta por WhatsApp con una ventana corta.
+- 🕒 **Citas sin confirmar:** si el cliente no responde al recordatorio, el bot
+  le pregunta al **profesional asignado** (o al dueño si el profesional no tiene
+  teléfono) si libera el turno. Con SÍ, la cita se cancela, se avisa al cliente
+  y el hueco se ofrece a la lista de espera.
 - 🎙️ **Notas de voz:** entiende audios (transcripción con Whisper) y responde con la voz
   clonada del negocio (Qwen3-TTS en Modal).
 - 🧠 **Memoria:** recuerda el nombre del cliente, su último servicio y su último profesional.
@@ -163,6 +167,20 @@ En el SQL Editor de Supabase ejecuta `supabase-schema.sql` y después los
 archivos `supabase-migracion-*.sql` en orden numérico. Se pueden volver a
 ejecutar sin romper nada.
 
+### Citas sin confirmar
+
+Se configura por empresa en `empresas.politicas`:
+
+| Clave | Por defecto | Qué hace |
+|---|---|---|
+| `sin_confirmar_activo` | `true` | Activa o desactiva el aviso |
+| `sin_confirmar_espera_min` | `45` | Minutos sin respuesta al recordatorio antes de avisar |
+| `sin_confirmar_minimo_min` | `30` | No avisa si falta menos que esto para la cita |
+
+El aviso usa el recordatorio al cliente (`recordatorio_cliente_horas`, 2 h por
+defecto). La pregunta vale hasta la hora de la cita; si el cliente confirma
+antes, no se libera nada.
+
 ### Zona horaria
 
 Todo se calcula con la zona IANA de cada empresa (`America/Bogota`,
@@ -213,6 +231,7 @@ Las de conversación usan solo la empresa de PRUEBA, teléfonos falsos y
 | `estilo.js` · `memoria.js` | Estilo por negocio · memoria de clientes |
 | `disponibilidad.js` · `calendar.js` | Cálculo de turnos · alta, baja y cambio de citas |
 | `listaEspera.js` · `ofertas.js` | Lista de espera y ofertas de turnos liberados |
+| `sinConfirmar.js` | Citas sin confirmar: aviso al profesional y liberación del turno |
 | `notificaciones.js` | Recordatorios, resumen matutino, avisos al dueño |
 | `voz.js` · `modal/` | Transcripción y voz clonada |
 | `conversaciones.js` · `botState.js` | Estado de cada conversación |

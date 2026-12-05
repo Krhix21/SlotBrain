@@ -15,7 +15,10 @@
 //   - "la de Pedro márcala confirmada" usa el contexto de la agenda previa,
 //   - marcar no_asistio y crear bloqueos por horas quedan en la base,
 //   - un trabajador solo ve y cancela SU agenda,
-//   - cada cambio queda en auditoria_agente.
+//   - cada cambio queda en auditoria_agente,
+//   - cita sin confirmar: el reloj avisa al profesional (o al dueño si el
+//     profesional no tiene teléfono); con SÍ se libera y se ofrece a la
+//     lista de espera, con NO se mantiene, y no se avisa dos veces.
 //
 // Datos de prueba (todos se borran al final, salvo --dejar):
 //   - número de bot inerte (phone_number_id 'sbx-test-dueno'),
@@ -46,12 +49,14 @@ const wa = require(path.join(raiz, 'whatsappCloud.js'));
 const enviados = []; // { para, texto }
 wa.enviarMensajeTexto = async (para, texto) => {
     enviados.push({ para, texto: String(texto || '') });
-    return { capturado: true };
+    return { enviado: true, capturado: true };
 };
 wa.marcarComoLeido = async () => null;
 
 const bot = require(path.join(raiz, 'bot'));
 const tiempo = require(path.join(raiz, 'tiempo'));
+const sinConfirmar = require(path.join(raiz, 'sinConfirmar'));
+const notificaciones = require(path.join(raiz, 'notificaciones'));
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
 
@@ -72,6 +77,7 @@ const TEL_ANDRES = '5797' + sufijo;
 const TEL_CLIENTE = n => '5799' + String(n).padStart(2, '0') + sufijo.slice(0, 6);
 
 const dormir = ms => new Promise(r => setTimeout(r, ms));
+const MIN = 60 * 1000;
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 // ── Escenarios ───────────────────────────────────────────────
@@ -184,6 +190,92 @@ const ESCENARIOS = [
                 chequeo(pedro?.estado === 'agendada', `la de Bea (Pedro) NO se toca (está "${pedro?.estado}")`)
             ];
         }
+    },
+
+    // ── Cita sin confirmar (el reloj avisa; nadie le escribe primero) ──
+    {
+        id: 'sin-confirmar-libera',
+        nombre: 'Cliente no confirma: el profesional libera y se ofrece a la lista de espera',
+        quien: 'andres',
+        sinConfirmar: { trabajador: 'andres', conEspera: true },
+        pasos: ['sí'],
+        verificar: async ({ respuestas, enviadosEsc, sc }) => {
+            const cita = await citaPorId(sc.citaId);
+            const aviso = enviadosEsc.find(e => e.para === TEL_ANDRES && /no confirm/i.test(e.texto));
+            const alCliente = enviadosEsc.find(e => e.para === TEL_CLIENTE(4) && /liberamos/i.test(e.texto));
+            const aEspera = enviadosEsc.find(e => e.para === TEL_CLIENTE(5) && /liber/i.test(e.texto));
+            const { data: espera } = await supabase.from('lista_espera').select('estado').eq('telefono_cliente', TEL_CLIENTE(5)).maybeSingle();
+            const { data: convCliente } = await supabase.from('conversaciones').select('pending_reminder').eq('telefono_cliente', TEL_CLIENTE(4)).maybeSingle();
+            return [
+                chequeo(!!aviso, 'el reloj avisó al profesional asignado (Andrés)'),
+                chequeo(aviso && /1 persona/.test(aviso.texto), 'el aviso dice que hay 1 persona en lista de espera'),
+                chequeo(!enviadosEsc.some(e => e.para === TEL_DUENO && /no confirm|libero/i.test(e.texto)), 'al dueño NO le tocó decidir nada (solo el profesional)'),
+                chequeo(cita?.estado === 'cancelada', `con SÍ la cita queda cancelada (está "${cita?.estado}")`),
+                chequeo(!!alCliente, 'el cliente recibió aviso de que se liberó su cita'),
+                chequeo(convCliente && !convCliente.pending_reminder, 'el recordatorio viejo del cliente ya no puede "confirmar"'),
+                chequeo(espera?.estado === 'avisada' && !!aEspera, `la lista de espera recibió la oferta (estado "${espera?.estado}")`),
+                chequeo(/lista de espera/i.test(respuestas.join(' ')), 'la respuesta al profesional dice a quién se ofreció'),
+                chequeo(await hayAuditoria(TEL_ANDRES), 'queda registro en auditoria_agente')
+            ];
+        }
+    },
+    {
+        id: 'sin-confirmar-mantiene',
+        nombre: 'Cliente no confirma: el profesional responde NO y la cita se mantiene',
+        quien: 'andres',
+        sinConfirmar: { trabajador: 'andres' },
+        pasos: ['no'],
+        verificar: async ({ sc }) => {
+            const cita = await citaPorId(sc.citaId);
+            return [
+                chequeo(cita?.estado === 'agendada', `la cita sigue agendada (está "${cita?.estado}")`),
+                chequeo(cita?.notificaciones?.sin_confirmar?.decision === 'mantenida', 'queda registrada la decisión "mantenida"')
+            ];
+        }
+    },
+    {
+        id: 'sin-confirmar-cliente-confirmo',
+        nombre: 'El cliente confirma justo antes de que el profesional diga SÍ',
+        quien: 'andres',
+        sinConfirmar: {
+            trabajador: 'andres',
+            despuesDelAviso: async sc => { await supabase.from('citas').update({ estado: 'confirmada' }).eq('id', sc.citaId); }
+        },
+        pasos: ['sí'],
+        verificar: async ({ respuestas, sc }) => {
+            const cita = await citaPorId(sc.citaId);
+            return [
+                chequeo(cita?.estado === 'confirmada', `la cita NO se cancela (está "${cita?.estado}")`),
+                chequeo(/ya confirm/i.test(respuestas.join(' ')), 'el bot le dice al profesional que el cliente ya confirmó')
+            ];
+        }
+    },
+    {
+        id: 'sin-confirmar-profesional-sin-telefono',
+        nombre: 'Profesional sin teléfono: el aviso va al dueño',
+        quien: 'dueno',
+        sinConfirmar: { trabajador: 'bea' },
+        pasos: ['sí'],
+        verificar: async ({ enviadosEsc, sc }) => {
+            const cita = await citaPorId(sc.citaId);
+            const aviso = enviadosEsc.find(e => e.para === TEL_DUENO && /no confirm/i.test(e.texto));
+            return [
+                chequeo(!!aviso, 'el aviso le llegó al dueño'),
+                chequeo(aviso && /E2E Bea/.test(aviso.texto), 'el aviso al dueño dice de qué profesional es la cita'),
+                chequeo(cita?.estado === 'cancelada', `con SÍ del dueño la cita queda cancelada (está "${cita?.estado}")`)
+            ];
+        }
+    },
+    {
+        id: 'sin-confirmar-sin-doble-aviso',
+        nombre: 'El reloj pasa dos veces: un solo aviso',
+        quien: 'andres',
+        sinConfirmar: { trabajador: 'andres', revisarVeces: 2 },
+        pasos: [],
+        verificar: async ({ enviadosEsc }) => {
+            const avisos = enviadosEsc.filter(e => e.para === TEL_ANDRES && /no confirm/i.test(e.texto)).length;
+            return [chequeo(avisos === 1, `un solo aviso al profesional (fueron ${avisos})`)];
+        }
     }
 ];
 
@@ -203,6 +295,48 @@ async function citaDe(nombre, fecha) {
     const { data } = await supabase.from('citas').select('*')
         .eq('empresa_id', EMPRESA.id).eq('fecha', fecha).eq('nombre_cliente', nombre).maybeSingle();
     return data;
+}
+
+async function citaPorId(id) {
+    const { data } = await supabase.from('citas').select('*').eq('id', id).maybeSingle();
+    return data;
+}
+
+/**
+ * Siembra una cita de hoy 11:00 cuyo cliente recibió el recordatorio hace
+ * 50 min y no respondió, y corre el reloj (sinConfirmar.revisar).
+ */
+async function prepararSinConfirmar(cfg, d) {
+    const trabajadorId = cfg.trabajador === 'bea' ? IDS.bea : IDS.andres;
+    const ahora = tiempo.ahoraMs();
+    const inicio = tiempo.zonedToUtc(d.hoy, '11:00', EMPRESA.zona_horaria || 'America/Bogota');
+    const { data: cita, error } = await supabase.from('citas').insert({
+        empresa_id: EMPRESA.id, trabajador_id: trabajadorId, fecha: d.hoy, hora: '11:00',
+        nombre_cliente: 'Marta Ruiz', telefono_cliente: TEL_CLIENTE(4), nombre_servicio: 'Consulta',
+        estado: 'agendada', duracion_minutos: 30, inicio_utc: new Date(inicio).toISOString(),
+        notificaciones: { cliente_2h: { estado: 'enviado', ts: new Date(ahora - 50 * MIN).toISOString() } }
+    }).select('id').single();
+    if (error) throw new Error('No pude sembrar la cita sin confirmar: ' + error.message);
+
+    const botNum = await notificaciones.phoneNumberIdDe(EMPRESA.id);
+    // El cliente tiene el recordatorio pendiente de responder.
+    await supabase.from('conversaciones').insert({
+        telefono_bot: botNum.telefono, telefono_cliente: TEL_CLIENTE(4), mensajes: [],
+        pending_reminder: { citaId: cita.id, creadoEn: Date.now(), expira: Date.now() + 6 * 60 * MIN }
+    });
+    if (cfg.conEspera) {
+        const { error: eE } = await supabase.from('lista_espera').insert({
+            empresa_id: EMPRESA.id, trabajador_id: trabajadorId, fecha: d.hoy, hora_deseada: '11:00',
+            telefono_cliente: TEL_CLIENTE(5), nombre_cliente: 'Laura Espera', estado: 'activa'
+        });
+        if (eE) throw new Error('No pude sembrar la lista de espera: ' + eE.message);
+    }
+
+    const avisos = [];
+    for (let i = 0; i < (cfg.revisarVeces || 1); i++) avisos.push(...await sinConfirmar.revisar());
+    const sc = { citaId: cita.id, aviso: avisos.find(a => a.citaId === cita.id) || null };
+    if (cfg.despuesDelAviso) await cfg.despuesDelAviso(sc);
+    return sc;
 }
 
 async function hayAuditoria(tel) {
@@ -283,10 +417,12 @@ async function limpiar({ silencioso = false, restos = false } = {}) {
     await supabase.from('auditoria_agente').delete().like('actor_telefono', '5797%');
     await supabase.from('conversaciones').delete().like('telefono_cliente', '5798%');
     await supabase.from('conversaciones').delete().like('telefono_cliente', '5797%');
+    await supabase.from('conversaciones').delete().like('telefono_cliente', '5799%');
+    await supabase.from('lista_espera').delete().like('telefono_cliente', '5799%');
     await supabase.from('usuarios_admin').delete().like('email', 'e2e-dueno-%@prueba.local');
     if (idsTrab.length) await supabase.from('trabajadores').delete().in('id', idsTrab);
     await supabase.from('numeros_bot').delete().eq('phone_number_id', BOT.phone_number_id);
-    if (!silencioso) console.log('\nLimpieza: borrados dueño, profesionales, citas, bloqueos, auditoría, conversaciones y número de prueba.');
+    if (!silencioso) console.log('\nLimpieza: borrados dueño, profesionales, citas, bloqueos, lista de espera, auditoría, conversaciones y número de prueba.');
     if (restos && idsTrab.length) console.log(`Limpieza previa: restos de ${idsTrab.length} profesionales de prueba.`);
 }
 
@@ -297,16 +433,29 @@ async function correrEscenario(esc, d) {
     const tel = esc.quien === 'andres' ? TEL_ANDRES : TEL_DUENO;
     const respuestas = [];
     const porPaso = [];
+    const inicioEnviados = enviados.length;
 
     console.log('─'.repeat(70));
     console.log(`${esc.nombre}  [${esc.id}] (${esc.quien === 'andres' ? 'trabajador' : 'dueño'})`);
     console.log('─'.repeat(70));
 
+    // El reloj escribe primero: el aviso llega por el número del negocio,
+    // y la respuesta tiene que volver por ese mismo número.
+    let sc = null;
+    let bot_ = BOT;
+    if (esc.sinConfirmar) {
+        sc = await prepararSinConfirmar(esc.sinConfirmar, d);
+        if (sc.aviso) bot_ = { telefono: sc.aviso.telefonoBot, phone_number_id: sc.aviso.phoneNumberId };
+        for (const e of enviados.slice(inicioEnviados)) {
+            console.log(`  reloj → ${e.para === TEL_ANDRES ? 'profesional' : e.para === TEL_DUENO ? 'dueño' : 'otro'}: ${e.texto.replace(/\n/g, '\n          ')}`);
+        }
+    }
+
     for (const paso of esc.pasos) {
         const antes = enviados.length;
         await bot.procesarMensajeWhatsapp({
-            telefonoBot: BOT.telefono,
-            phoneNumberId: BOT.phone_number_id,
+            telefonoBot: bot_.telefono,
+            phoneNumberId: bot_.phone_number_id,
             telefonoCliente: tel,
             texto: paso,
             porVoz: false,
@@ -321,7 +470,7 @@ async function correrEscenario(esc, d) {
         await dormir(300);
     }
 
-    const chequeos = await esc.verificar({ respuestas, porPaso, d, ids: IDS });
+    const chequeos = await esc.verificar({ respuestas, porPaso, d, ids: IDS, sc, enviadosEsc: enviados.slice(inicioEnviados) });
     for (const c of chequeos) console.log(`  ${c.ok ? '✔' : '✘'} ${c.texto}`);
     return { id: esc.id, nombre: esc.nombre, pasos: porPaso.map(p => ({ paso: p.paso, respuestas: p.respuestas })), chequeos, ok: chequeos.every(c => c.ok) };
 }
