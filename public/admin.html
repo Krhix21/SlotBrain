@@ -234,6 +234,10 @@
         .sec-head { flex-wrap: wrap; }
 
         @media (max-width: 900px) {
+            /* Las acciones globales flotantes son de desktop; en móvil
+               el recorrido y el tema viven en la topbar. */
+            #accionesGlobales { display: none !important; }
+
             /* El scroll pasa a ser del body: evita el problema del
                100vh con barras de navegador móviles. */
             #dashboard { height: auto !important; min-height: 100dvh !important; }
@@ -465,6 +469,9 @@
         </button>
         <h1 id="topbarTitulo">Panel</h1>
         <span style="flex:1;"></span>
+        <button onclick="iniciarTour()" class="btn-tema" title="Ver recorrido guiado" style="width:30px; height:30px;">
+            <i class="fas fa-circle-question"></i>
+        </button>
         <button onclick="alternarTema()" class="btn-tema" title="Cambiar tema claro/oscuro" style="width:30px; height:30px;">
             <i data-icono-tema class="fas fa-sun"></i>
         </button>
@@ -473,6 +480,17 @@
         </div>
     </div>
     <div id="sidebarOverlay" onclick="cerrarSidebar()" aria-hidden="true"></div>
+
+    <!-- Acciones globales (recorrido + tema): esquina superior derecha
+         de la pantalla. Solo desktop; en móvil viven en la topbar. -->
+    <div id="accionesGlobales" style="display:none; position:fixed; top:14px; right:16px; z-index:40; gap:8px;">
+        <button onclick="iniciarTour()" class="btn-tema" title="Ver recorrido guiado">
+            <i class="fas fa-circle-question"></i>
+        </button>
+        <button onclick="alternarTema()" class="btn-tema" title="Cambiar tema claro/oscuro">
+            <i data-icono-tema class="fas fa-sun"></i>
+        </button>
+    </div>
 
     <!-- ─── SIDEBAR ─── -->
     <aside id="sidebar" style="width:256px; min-height:100vh; background:#0d0d10; border-right:1px solid #1a1a22; display:flex; flex-direction:column; position:fixed; top:0; left:0; bottom:0; z-index:10;">
@@ -487,14 +505,6 @@
                 <div style="min-width:0; flex:1;">
                     <div id="sidebarBrandName" style="font-weight:700; font-size:0.9rem; color:#fff; letter-spacing:-0.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">slot<span style="color:var(--brand);">brain</span></div>
                     <div id="sidebarRol" style="font-size:0.68rem; color:#4b5563;">Panel</div>
-                </div>
-                <div style="display:flex; gap:4px; flex-shrink:0;">
-                    <button onclick="iniciarTour()" class="btn-tema" title="Ver recorrido guiado">
-                        <i class="fas fa-circle-question"></i>
-                    </button>
-                    <button onclick="alternarTema()" class="btn-tema" title="Cambiar tema claro/oscuro">
-                        <i data-icono-tema class="fas fa-sun"></i>
-                    </button>
                 </div>
             </div>
         </div>
@@ -1387,6 +1397,7 @@ function mostrarLogin() {
     aplicarMarcaReal();
     document.getElementById('loginScreen').style.display = 'flex';
     document.getElementById('dashboard').style.display = 'none';
+    document.getElementById('accionesGlobales').style.display = 'none';
 }
 
 /** Rol del usuario en sesión ('superadmin' | 'propietario' | 'staff'). */
@@ -1446,6 +1457,7 @@ function aplicarRol() {
 function mostrarDashboard() {
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('dashboard').style.display = 'flex';
+    document.getElementById('accionesGlobales').style.display = 'flex';
     document.getElementById('sidebarUser').textContent = localStorage.getItem('adminUser') || 'Admin';
     aplicarRol();
     aplicarMarcaReal();
@@ -4144,7 +4156,7 @@ function pasosDelTour() {
     return [
         {
             titulo: '¡Bienvenido a SlotBrain! 👋',
-            texto: 'Este es el panel donde controlas tu agente de citas por WhatsApp. Te damos un recorrido de 2 minutos por lo esencial. Puedes repetirlo cuando quieras con el botón ? de la esquina superior del menú.',
+            texto: 'Este es el panel donde controlas tu agente de citas por WhatsApp. Te damos un recorrido de 2 minutos por lo esencial. Puedes repetirlo cuando quieras con el botón ? de la esquina superior derecha de la pantalla.',
         },
         {
             seccion: 'inicio', objetivo: '#inicioChecklist',
@@ -4188,13 +4200,13 @@ function pasosDelTour() {
             texto: 'El calendario muestra las citas por estado (ámbar agendada, verde confirmada, azul completada, rojo cancelada). Toca un día para ver el detalle y cambiar el estado; el icono de lista te da filtros por fecha.',
         },
         {
-            seccion: null, objetivo: '#sidebar .btn-tema',
+            seccion: null, objetivo: '#accionesGlobales .btn-tema',
             titulo: 'Modo claro / oscuro',
             texto: '¿Prefieres pantalla clara? Cambia el tema aquí cuando quieras: la preferencia queda guardada en tu navegador.',
         },
         {
             titulo: '¡Listo! 🎉',
-            texto: 'Ya conoces lo esencial. Configura en este orden: empresa → número → servicios → profesionales. Al terminar, pruébalo escribiéndole al número conectado desde WhatsApp. Si necesitas este tour otra vez, pulsa el botón ? de la esquina superior del menú o vuelve a Inicio.',
+            texto: 'Ya conoces lo esencial. Configura en este orden: empresa → número → servicios → profesionales. Al terminar, pruébalo escribiéndole al número conectado desde WhatsApp. Si necesitas este tour otra vez, pulsa el botón ? de la esquina superior derecha o vuelve a Inicio.',
         },
     ];
 }
