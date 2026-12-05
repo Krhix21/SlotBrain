@@ -3609,7 +3609,10 @@ let modalDiaAbierto = null; // 'YYYY-MM-DD' del día mostrado, si el modal está
 
 function fechaLegible(iso) {
     const [y, m, d] = iso.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    // toLocaleDateString da minúsculas en español: solo la primera letra
+    // en mayúscula (CSS capitalize pondría "De"/"Del" en mayúscula).
+    const s = new Date(y, m - 1, d).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function listaDelDiaHtml(iso) {
@@ -3632,7 +3635,7 @@ function abrirModalDiaCitas(iso) {
     overlay.innerHTML = `
     <div class="modal-box" style="width:100%; max-width:560px; max-height:85vh; overflow-y:auto; padding:1.75rem;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1.25rem;">
-            <h3 style="font-size:1.05rem; font-weight:700; color:#fff; margin:0; text-transform:capitalize; min-width:0;">${escHtml(fechaLegible(iso))}</h3>
+            <h3 style="font-size:1.05rem; font-weight:700; color:#fff; margin:0; min-width:0;">${escHtml(fechaLegible(iso))}</h3>
             <button type="button" onclick="cerrarModalDiaCitas()" style="background:none; border:none; cursor:pointer; color:#4b5563; font-size:1.1rem; flex-shrink:0;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#4b5563'"><i class="fas fa-times"></i></button>
         </div>
         <div id="cuerpoDiaCitas">${listaDelDiaHtml(iso)}</div>
