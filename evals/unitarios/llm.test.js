@@ -92,3 +92,38 @@ test('si Claude se niega (refusal) no se ejecuta ninguna tool', () => {
     });
     assert.equal(r.choices[0].message.tool_calls, undefined);
 });
+
+// ── Interruptor por empresa (panel → politicas.llm_proveedor) ──
+
+test('la empresa puede elegir groq o claude si hay clave', () => {
+    const antes = { a: process.env.ANTHROPIC_API_KEY, g: process.env.GROQ_API_KEY };
+    process.env.ANTHROPIC_API_KEY = 'sk-test';
+    process.env.GROQ_API_KEY = 'gsk-test';
+    try {
+        assert.equal(llm.proveedorDe({ politicas: { llm_proveedor: 'groq' } }), 'groq');
+        assert.equal(llm.proveedorDe({ politicas: { llm_proveedor: 'claude' } }), 'claude');
+        assert.equal(llm.proveedorDe({ politicas: {} }), llm.PROVEEDOR, 'sin elección: el de por defecto');
+        assert.equal(llm.proveedorDe({ politicas: { llm_proveedor: 'otro' } }), llm.PROVEEDOR, 'valor raro: el de por defecto');
+        assert.deepEqual(llm.disponibles().sort(), ['claude', 'groq']);
+    } finally {
+        process.env.ANTHROPIC_API_KEY = antes.a ?? '';
+        process.env.GROQ_API_KEY = antes.g ?? '';
+    }
+});
+
+test('si falta la clave del proveedor elegido, usa el de por defecto (no se cae)', () => {
+    const antes = process.env.GROQ_API_KEY;
+    process.env.GROQ_API_KEY = '';
+    try {
+        assert.equal(llm.proveedorDe({ nombre: 'X', politicas: { llm_proveedor: 'groq' } }), llm.PROVEEDOR);
+    } finally {
+        process.env.GROQ_API_KEY = antes ?? '';
+    }
+});
+
+test('cada proveedor usa su modelo', () => {
+    if (!process.env.LLM_MODELO) {
+        assert.equal(llm.modeloDe('claude'), 'claude-haiku-5-5');
+        assert.equal(llm.modeloDe('groq'), 'openai/gpt-oss-120b');
+    }
+});

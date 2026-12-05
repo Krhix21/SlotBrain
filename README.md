@@ -127,6 +127,12 @@ evals no cambian si se cambia de proveedor (`LLM_PROVEEDOR=groq` vuelve a
 Groq). Las notas de voz se siguen transcribiendo con Groq Whisper, porque
 Claude no transcribe audio.
 
+**Interruptor Claude / Groq sin redesplegar:** en el panel, el superadmin abre
+**Empresas → editar → "Modelo de IA del agente"** y elige *Claude Haiku 5.5*,
+*Groq* o *Por defecto del servidor*. Se aplica desde el siguiente mensaje de
+esa empresa. Si el proveedor elegido no tiene clave en el servidor, el agente
+usa el de por defecto (no se cae).
+
 ### Variables de entorno
 
 | Variable | Para qué |

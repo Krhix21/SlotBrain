@@ -10,8 +10,13 @@
 // modelo nuevo rinde igual.
 //
 // Variables de entorno:
-//   LLM_PROVEEDOR   'claude' | 'groq'. Por defecto: claude si hay
-//                   ANTHROPIC_API_KEY; si no, groq.
+//   LLM_PROVEEDOR   'claude' | 'groq': el proveedor POR DEFECTO. Si se omite:
+//                   claude si hay ANTHROPIC_API_KEY; si no, groq.
+//
+// Interruptor por empresa (sin redesplegar): el superadmin elige en el panel
+// (Empresas → Modelo de IA) y se guarda en empresas.politicas.llm_proveedor.
+// proveedorDe(empresa) lo respeta si hay clave para ese proveedor; si no,
+// usa el de por defecto.
 //   ANTHROPIC_API_KEY  clave de Claude.
 //   GROQ_API_KEY    clave de Groq (chat si LLM_PROVEEDOR=groq, y SIEMPRE para
 //                   transcribir notas de voz con Whisper: Claude no transcribe).
@@ -29,11 +34,41 @@ const MODELO = process.env.LLM_MODELO
 
 const ESFUERZO = (process.env.LLM_ESFUERZO || 'low').trim().toLowerCase();
 
-function apiKeyLLM() {
-    const clave = PROVEEDOR === 'claude'
-        ? (process.env.ANTHROPIC_API_KEY || process.env.LLM_API_KEY)
-        : (process.env.LLM_API_KEY || process.env.GROQ_API_KEY);
+const PROVEEDORES = ['claude', 'groq'];
+
+function apiKeyDe(proveedor = PROVEEDOR) {
+    const clave = proveedor === 'claude'
+        ? (process.env.ANTHROPIC_API_KEY || (PROVEEDOR === 'claude' ? process.env.LLM_API_KEY : ''))
+        : (process.env.GROQ_API_KEY || (PROVEEDOR === 'groq' ? process.env.LLM_API_KEY : ''));
     return (clave || '').trim();
+}
+
+function apiKeyLLM() {
+    return apiKeyDe(PROVEEDOR);
+}
+
+/** Modelo de cada proveedor. LLM_MODELO solo aplica al proveedor por defecto. */
+function modeloDe(proveedor = PROVEEDOR) {
+    if (process.env.LLM_MODELO && proveedor === PROVEEDOR) return process.env.LLM_MODELO;
+    return proveedor === 'claude' ? 'claude-haiku-5-5' : 'openai/gpt-oss-120b';
+}
+
+/** Proveedores con clave configurada en este servidor. */
+function disponibles() {
+    return PROVEEDORES.filter(p => apiKeyDe(p));
+}
+
+/**
+ * Proveedor para una empresa: el que eligió el superadmin en el panel
+ * (politicas.llm_proveedor) si hay clave para él; si no, el de por defecto.
+ */
+function proveedorDe(empresa) {
+    const elegido = String(empresa?.politicas?.llm_proveedor || '').trim().toLowerCase();
+    if (PROVEEDORES.includes(elegido) && apiKeyDe(elegido)) return elegido;
+    if (elegido && PROVEEDORES.includes(elegido)) {
+        console.warn(`⚠️  ${empresa?.nombre || 'Empresa'} pide ${elegido} pero falta su clave; se usa ${PROVEEDOR}.`);
+    }
+    return PROVEEDOR;
 }
 
 /** Clave para transcribir notas de voz (Groq Whisper), sea cual sea el LLM de chat. */
@@ -129,7 +164,7 @@ function respuestaComoOpenAI(r) {
 function crearClienteClaude(opciones = {}) {
     const AnthropicSdk = require('@anthropic-ai/sdk');
     const Anthropic = AnthropicSdk.default || AnthropicSdk;
-    const cliente = new Anthropic({ apiKey: apiKeyLLM() || undefined, ...opciones });
+    const cliente = new Anthropic({ apiKey: apiKeyDe('claude') || undefined, ...opciones });
     return {
         chat: {
             completions: {
@@ -142,17 +177,30 @@ function crearClienteClaude(opciones = {}) {
     };
 }
 
-/** Cliente de chat del proveedor actual. `opciones` se pasa al SDK (ej. maxRetries). */
-function crearClienteLLM(opciones = {}) {
-    if (PROVEEDOR === 'claude') return crearClienteClaude(opciones);
+/** Cliente de chat. `opciones` se pasa al SDK (ej. maxRetries). */
+function crearClienteLLM(opciones = {}, proveedor = PROVEEDOR) {
+    if (proveedor === 'claude') return crearClienteClaude(opciones);
     const Groq = require('groq-sdk');
-    return new Groq({ apiKey: apiKeyLLM(), ...opciones });
+    return new Groq({ apiKey: apiKeyDe('groq'), ...opciones });
+}
+
+const clientes = new Map();
+/** Cliente reutilizable por proveedor (para el agente en producción). */
+function clienteDe(proveedor = PROVEEDOR) {
+    if (!clientes.has(proveedor)) clientes.set(proveedor, crearClienteLLM({}, proveedor));
+    return clientes.get(proveedor);
 }
 
 module.exports = {
     PROVEEDOR,
+    PROVEEDORES,
     MODELO,
     apiKeyLLM,
+    apiKeyDe,
+    modeloDe,
+    disponibles,
+    proveedorDe,
+    clienteDe,
     apiKeyTranscripcion,
     crearClienteLLM,
     // Expuestas para los tests unitarios.
