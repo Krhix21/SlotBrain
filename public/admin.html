@@ -80,6 +80,83 @@
         .input-glow { background: rgba(255,255,255,0.04); border: 1px solid #2a2a35; color: #f0f0f0; }
         .input-glow::placeholder { color: #4b5563; }
 
+        /* ── Selects legibles sobre el tema oscuro ──
+           El popup nativo hereda el fondo del control: con rgba(255,255,255,0.04)
+           salía blanco con texto blanco. Fondo opaco para control y options. */
+        select.input-glow { background-color: #16161c; }
+        select option { background-color: #16161c; color: #f0f0f0; }
+
+        /* ── Select moderno: control + popup acorde al panel ──
+           El <select> real queda en el DOM (oculto) para que .value y
+           onchange sigan funcionando; el widget solo lo representa. */
+        .sel-moderno { position: relative; min-width: 0; }
+        .sel-moderno > select { display: none !important; }
+        .sel-moderno-btn {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            text-align: left; font-family: inherit; font-weight: 500;
+            background-color: #16161c; color: #f0f0f0;
+            overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+        }
+        .sel-moderno-btn .sel-txt { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .sel-moderno-btn .chev { font-size: 0.72em; color: #6b7280; flex-shrink: 0; transition: transform 0.15s ease; }
+        .sel-moderno.abierto .chev { transform: rotate(180deg); }
+        .sel-moderno-btn:hover { border-color: #3a3a4a; }
+        .sel-moderno-btn:focus-visible { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+        .sel-moderno-lista {
+            position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+            background: #16161c; border: 1px solid #2a2a35; border-radius: 12px;
+            box-shadow: 0 16px 40px rgba(0,0,0,0.6); z-index: 130;
+            max-height: 260px; overflow-y: auto; padding: 4px; display: none;
+        }
+        .sel-moderno.abierto .sel-moderno-lista { display: block; }
+        .sel-moderno-opt {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            width: 100%; text-align: left; padding: 0.55rem 0.7rem; border-radius: 8px;
+            background: none; border: none; color: #d1d5db; font-size: 0.85rem; cursor: pointer;
+            font-family: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .sel-moderno-opt:hover, .sel-moderno-opt:focus-visible { background: rgba(255,255,255,0.06); color: #fff; outline: none; }
+        .sel-moderno-opt.sel { background: var(--brand-soft); color: var(--brand-text); }
+        .sel-moderno-opt .check { visibility: hidden; color: var(--brand-text); font-size: 0.72rem; flex-shrink: 0; }
+        .sel-moderno-opt.sel .check { visibility: visible; }
+
+        /* ── Calendario de citas ── */
+        .btn-vista-citas {
+            background: rgba(255,255,255,0.04); border: 1px solid #2a2a35; color: #6b7280;
+            width: 36px; height: 36px; border-radius: 10px; cursor: pointer; font-size: 0.85rem;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .btn-vista-citas:hover { color: #fff; border-color: #3a3a4a; }
+        .btn-vista-citas.activo { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand-text); }
+        .cal-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; flex-wrap: wrap; }
+        .cal-titulo { font-size: 1rem; font-weight: 800; color: #fff; text-transform: capitalize; }
+        .cal-nav {
+            background: rgba(255,255,255,0.04); border: 1px solid #2a2a35; color: #9ca3af;
+            height: 34px; min-width: 34px; padding: 0 0.6rem; border-radius: 9px; cursor: pointer; font-size: 0.8rem;
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .cal-nav:hover { color: #fff; border-color: #3a3a4a; }
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+        .cal-dia-nombre { text-align: center; font-size: 0.65rem; font-weight: 700; color: #4b5563; letter-spacing: 0.06em; padding: 4px 0; text-transform: uppercase; }
+        .cal-celda {
+            min-height: 74px; border-radius: 10px; padding: 5px; cursor: pointer;
+            background: rgba(255,255,255,0.02); border: 1px solid transparent;
+            display: flex; flex-direction: column; gap: 3px; overflow: hidden;
+        }
+        .cal-celda:hover { background: rgba(255,255,255,0.05); }
+        .cal-celda.fuera { opacity: 0.45; }
+        .cal-celda.hoy { border-color: var(--brand-line); }
+        .cal-celda.sel { border-color: var(--brand); background: var(--brand-soft); }
+        .cal-num { font-size: 0.72rem; font-weight: 600; color: #9ca3af; flex-shrink: 0; }
+        .cal-celda.hoy .cal-num { color: var(--brand-text); }
+        .cal-chip {
+            font-size: 0.62rem; line-height: 1.3; padding: 2px 5px; border-radius: 6px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .cal-mas { font-size: 0.6rem; color: #6b7280; padding-left: 2px; }
+        .cal-dots { display: none; gap: 3px; flex-wrap: wrap; }
+        .cal-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+
         /* ── Toast ── */
         .toast-success { background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.3); color: #86efac; }
         .toast-error   { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: #fca5a5; }
@@ -90,6 +167,66 @@
         .dot-red   { background: #ef4444; }
         .dot-gray  { background: #4b5563; }
 
+        /* ── Modales sin desbordes horizontales a cualquier ancho ──
+           El box de un modal vive en un flex fijo: con min-width:0 puede
+           encoger, y el texto largo corta en vez de empujar scroll. */
+        .modal-box { min-width: 0; overflow-x: hidden; }
+        .modal-box p, .modal-box code, .modal-box label, .modal-box span,
+        .modal-box h3, .modal-box h4 { overflow-wrap: anywhere; min-width: 0; }
+        .modal-box input, .modal-box textarea { max-width: 100%; min-width: 0; }
+        /* Los items de las rejillas internas pueden encoger por debajo de
+           su contenido: los input por defecto miden ~20ch y sin esta regla
+           disparan el mínimo de la pista 1fr y desbordan el modal. */
+        .modal-box [style*="grid-template-columns"] > * { min-width: 0; }
+
+        /* ── Modo claro ──
+           El panel usa estilos inline oscuros por todas partes; en vez de
+           duplicar cada color, se invierte la pantalla completa y se
+           re-invierte lo que debe verse en su color real (imágenes, logos
+           y el input de color). Se activa con html.modo-claro. */
+        html.modo-claro { filter: invert(1) hue-rotate(180deg); }
+        html.modo-claro img,
+        html.modo-claro svg,
+        html.modo-claro video,
+        html.modo-claro input[type="color"] { filter: invert(1) hue-rotate(180deg); }
+        .btn-tema {
+            background: rgba(255,255,255,0.05); border: 1px solid #2a2a35; color: #9ca3af;
+            width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 0.8rem;
+            display: inline-flex; align-items: center; justify-content: center; transition: color 0.15s;
+        }
+        .btn-tema:hover { color: var(--brand-text); border-color: #3a3a4a; }
+
+        /* ── Tour guiado ──
+           Un foco (spotlight) se mueve al elemento de cada paso; el fondo
+           oscuro lo da la sombra gigante del propio foco, así el elemento
+           iluminado se ve normal. La tarjeta explica el paso y se posiciona
+           cerca del objetivo sin taparlo.
+           El recorrido usa el ámbar de SLOTBRAIN fijo (no var(--brand)):
+           es la voz del producto y no cambia con la marca de la empresa. */
+        #tourFondo { position: fixed; inset: 0; z-index: 205; }
+        #tourSpotlight {
+            position: fixed; z-index: 206; border-radius: 12px;
+            box-shadow: 0 0 0 9999px rgba(0,0,0,0.72);
+            border: 2px solid #f59e0b;
+            pointer-events: none;
+            transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
+        }
+        #tourTarjeta {
+            position: fixed; z-index: 207; width: min(340px, calc(100vw - 1.5rem));
+            background: #16161c; border: 1px solid rgba(245,158,11,0.25); border-radius: 14px;
+            padding: 1rem 1.1rem; box-shadow: 0 18px 50px rgba(0,0,0,0.6);
+        }
+        #tourTarjeta h4 { color: #fff; font-size: 0.9rem; font-weight: 700; margin: 0 0 6px; }
+        #tourTarjeta p { color: #9ca3af; font-size: 0.78rem; margin: 0 0 12px; line-height: 1.55; }
+        #tourTarjeta .tour-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        #tourTarjeta .tour-progreso { font-size: 0.66rem; color: #6b7280; }
+        #tourTarjeta button { font-family: inherit; cursor: pointer; border-radius: 8px; font-size: 0.74rem; }
+        .tour-omitr { background: none; border: none; color: #4b5563; padding: 6px 4px; }
+        .tour-omitr:hover { color: #9ca3af; }
+        .tour-ghost { background: none; border: 1px solid #2a2a35; color: #9ca3af; padding: 6px 12px; }
+        .tour-ghost:hover { color: #fff; border-color: #3a3a4a; }
+        .tour-next { background: #f59e0b; border: none; color: #0a0a0b; font-weight: 600; padding: 6px 14px; }
+
         /* ══ RESPONSIVE MÓVIL ══════════════════════════════════════════
            El panel usa estilos inline por todas partes (histórico del
            proyecto), así que las reglas de móvil van con !important a
@@ -99,6 +236,10 @@
         .sec-head { flex-wrap: wrap; }
 
         @media (max-width: 900px) {
+            /* Las acciones globales flotantes son de desktop; en móvil
+               el recorrido y el tema viven en la topbar. */
+            #accionesGlobales { display: none !important; }
+
             /* El scroll pasa a ser del body: evita el problema del
                100vh con barras de navegador móviles. */
             #dashboard { height: auto !important; min-height: 100dvh !important; }
@@ -141,13 +282,18 @@
             #dashboard section h2 { font-size: 1.3rem !important; }
             #dashboard .card { padding: 1rem !important; }
 
-            /* Botones de acción de las tarjetas: área táctil cómoda */
+            /* Botones de acción de las tarjetas: área táctil cómoda.
+               El select moderno es un <button>, lo cubre esta misma regla. */
             #dashboard .card button { min-height: 36px; }
             #dashboard .card select { min-height: 36px; }
 
             /* Modal Plantilla: la columna de vista previa (300px fija)
                colapsa antes, porque se desborda entre 641-900px */
             .modal-box [style*="minmax(0,1fr)"] { grid-template-columns: 1fr !important; }
+            /* Las cuadrículas internas de TODOS los modales colapsan a
+               1 columna desde 900px (la de Editar empresa en 2 columnas
+               desbordaba justo en ese rango). */
+            .modal-box [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
         }
 
         @media (max-width: 640px) {
@@ -172,7 +318,13 @@
 
             /* Tarjeta de cita: el select de estado baja a su propia línea */
             #listaCitas .card > div { flex-wrap: wrap !important; }
-            #listaCitas .card select { width: 100%; margin-top: 10px; }
+            #listaCitas .card .sel-moderno { width: 100%; margin-top: 10px; }
+
+            /* Calendario compacto: chips → puntos de color, celdas bajas */
+            .cal-celda { min-height: 44px; padding: 3px; }
+            .cal-chip, .cal-mas { display: none; }
+            .cal-dots { display: flex; }
+            .cal-nav-texto { display: none; }
 
             /* Toast ancho */
             #toast { left: 0.9rem !important; right: 0.9rem !important; bottom: calc(env(safe-area-inset-bottom) + 0.9rem) !important; }
@@ -190,6 +342,11 @@
             #dashboard .sec-head .btn-gold { justify-content: center; }
         }
     </style>
+    <script>
+        // Tema antes del primer paint: evita ver el modo contrario un
+        // instante al cargar con preferencia guardada.
+        try { if (localStorage.getItem('adminTema') === 'claro') document.documentElement.classList.add('modo-claro'); } catch {}
+    </script>
 </head>
 <body style="background:#0a0a0b; color:#f0f0f0; min-height:100vh;">
 
@@ -230,6 +387,9 @@
      LOGIN SCREEN
 ════════════════════════════════════════════ -->
 <div id="loginScreen" class="login-bg" style="display:none; min-height:100vh; align-items:center; justify-content:center; padding:1rem; position:relative; overflow:hidden;">
+    <button onclick="alternarTema()" class="btn-tema" title="Cambiar tema claro/oscuro" style="position:absolute; top:calc(0.9rem + env(safe-area-inset-top)); right:0.9rem; z-index:5;">
+        <i data-icono-tema class="fas fa-sun"></i>
+    </button>
     <div aria-hidden="true" style="position:absolute; border-radius:50%; filter:blur(90px); opacity:.3; pointer-events:none; width:420px; height:420px; background:#d97706; top:-120px; left:-100px;"></div>
     <div aria-hidden="true" style="position:absolute; border-radius:50%; filter:blur(90px); opacity:.28; pointer-events:none; width:340px; height:340px; background:#f59e0b; bottom:-100px; right:-90px;"></div>
 
@@ -311,11 +471,28 @@
         </button>
         <h1 id="topbarTitulo">Panel</h1>
         <span style="flex:1;"></span>
+        <button onclick="iniciarTour()" class="btn-tema" title="Ver recorrido guiado" style="width:30px; height:30px;">
+            <i class="fas fa-circle-question"></i>
+        </button>
+        <button onclick="alternarTema()" class="btn-tema" title="Cambiar tema claro/oscuro" style="width:30px; height:30px;">
+            <i data-icono-tema class="fas fa-sun"></i>
+        </button>
         <div style="width:30px; height:28px; border-radius:8px; background:linear-gradient(135deg,var(--brand),var(--brand-2)); display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden;">
             <svg aria-hidden="true" style="width:17px; height:16px;"><use href="#sbLogoInk"/></svg>
         </div>
     </div>
     <div id="sidebarOverlay" onclick="cerrarSidebar()" aria-hidden="true"></div>
+
+    <!-- Acciones globales (recorrido + tema): esquina superior derecha
+         de la pantalla. Solo desktop; en móvil viven en la topbar. -->
+    <div id="accionesGlobales" style="display:none; position:fixed; top:14px; right:16px; z-index:40; gap:8px;">
+        <button onclick="iniciarTour()" class="btn-tema" title="Ver recorrido guiado">
+            <i class="fas fa-circle-question"></i>
+        </button>
+        <button onclick="alternarTema()" class="btn-tema" title="Cambiar tema claro/oscuro">
+            <i data-icono-tema class="fas fa-sun"></i>
+        </button>
+    </div>
 
     <!-- ─── SIDEBAR ─── -->
     <aside id="sidebar" style="width:256px; min-height:100vh; background:#0d0d10; border-right:1px solid #1a1a22; display:flex; flex-direction:column; position:fixed; top:0; left:0; bottom:0; z-index:10;">
@@ -327,7 +504,7 @@
                     <svg id="sidebarLogoDefault" aria-hidden="true" style="width:22px; height:21px;"><use href="#sbLogoInk"/></svg>
                     <img id="sidebarLogoImg" src="" alt="" style="display:none; width:100%; height:100%; object-fit:cover;">
                 </div>
-                <div style="min-width:0;">
+                <div style="min-width:0; flex:1;">
                     <div id="sidebarBrandName" style="font-weight:700; font-size:0.9rem; color:#fff; letter-spacing:-0.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">slot<span style="color:var(--brand);">brain</span></div>
                     <div id="sidebarRol" style="font-size:0.68rem; color:#4b5563;">Panel</div>
                 </div>
@@ -336,6 +513,11 @@
 
         <!-- Nav -->
         <nav style="flex:1; padding:1rem 0.75rem; display:flex; flex-direction:column; gap:2px;">
+            <button id="nav-inicio" onclick="showSection('inicio')" class="nav-item"
+                style="width:100%; text-align:left; display:flex; align-items:center; gap:10px; padding:0.7rem 1rem; border-radius:10px; border:none; cursor:pointer; font-size:0.8rem; font-weight:500; color:#6b7280; border-left:3px solid transparent;">
+                <i class="fas fa-house" style="width:16px; text-align:center;"></i>
+                Inicio
+            </button>
             <button id="nav-empresas" onclick="showSection('empresas')" class="nav-item active"
                 style="width:100%; text-align:left; display:flex; align-items:center; gap:10px; padding:0.7rem 1rem; border-radius:10px; border:none; cursor:pointer; font-size:0.8rem; font-weight:500; border-left:3px solid transparent;">
                 <i class="fas fa-building" style="width:16px; text-align:center;"></i>
@@ -394,6 +576,33 @@
 
     <!-- ─── MAIN CONTENT ─── -->
     <main style="margin-left:256px; flex:1; min-height:100vh; overflow-y:auto; background:#0a0a0b;">
+
+        <!-- ══ INICIO ══ -->
+        <section id="secInicio" class="fade-in" style="display:none; padding:2.5rem;">
+            <div style="max-width:900px; margin:0 auto;">
+                <div style="margin-bottom:2rem;">
+                    <h2 style="font-size:1.6rem; font-weight:800; color:#fff; margin:0 0 4px;">Hola, <span id="inicioNombre">…</span> 👋</h2>
+                    <p style="color:#4b5563; font-size:0.875rem; margin:0;">Tu centro de control para agendar citas por WhatsApp</p>
+                </div>
+
+                <!-- Puesta en marcha (empresa) o resumen (superadmin) -->
+                <div id="inicioChecklist"></div>
+
+                <!-- Citas de hoy -->
+                <div id="inicioHoy" style="margin-bottom:1.25rem;"></div>
+
+                <!-- Tour guiado -->
+                <div class="card" style="padding:1.25rem 1.5rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+                    <div style="min-width:0;">
+                        <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0 0 4px;"><i class="fas fa-circle-question" style="color:var(--brand); margin-right:6px;"></i>¿Primera vez aquí?</h3>
+                        <p style="font-size:0.78rem; color:#6b7280; margin:0;">Haz el recorrido guiado: 2 minutos para conocer todo lo que ofrece el panel. Puedes repetirlo cuando quieras.</p>
+                    </div>
+                    <button onclick="iniciarTour()" class="btn-gold" style="padding:0.6rem 1.25rem; border-radius:10px; border:none; cursor:pointer; font-size:0.8rem; display:flex; align-items:center; gap:6px;">
+                        <i class="fas fa-route"></i> Ver recorrido guiado
+                    </button>
+                </div>
+            </div>
+        </section>
 
         <!-- ══ EMPRESAS ══ -->
         <section id="secEmpresas" class="fade-in" style="padding:2.5rem;">
@@ -539,7 +748,7 @@
                     <p style="color:#4b5563; font-size:0.875rem; margin:0;">Reservas creadas por el agente y desde el panel</p>
                 </div>
 
-                <div class="card" style="padding:1.25rem; margin-bottom:1.5rem; display:grid; grid-template-columns:2fr 1fr 1fr; gap:1rem;">
+                <div id="filtrosCitas" class="card" style="padding:1.25rem; margin-bottom:1.5rem; display:grid; grid-template-columns:2fr 1fr 1fr; gap:1rem;">
                     <div>
                         <label style="display:block; font-size:0.75rem; font-weight:600; color:#6b7280; margin-bottom:0.5rem; letter-spacing:0.05em;">EMPRESA</label>
                         <select id="selectorEmpresaCitas" class="field input-glow" onchange="onEmpresaCitasChange()"
@@ -547,18 +756,28 @@
                             <option value="">— Selecciona una empresa —</option>
                         </select>
                     </div>
-                    <div>
+                    <div id="campoCitasDesde">
                         <label style="display:block; font-size:0.75rem; font-weight:600; color:#6b7280; margin-bottom:0.5rem; letter-spacing:0.05em;">DESDE</label>
                         <input id="citasDesde" type="date" class="field input-glow" onchange="cargarCitas()"
                             style="width:100%; padding:0.75rem 1rem; border-radius:10px; font-size:0.875rem;">
                     </div>
-                    <div>
+                    <div id="campoCitasHasta">
                         <label style="display:block; font-size:0.75rem; font-weight:600; color:#6b7280; margin-bottom:0.5rem; letter-spacing:0.05em;">HASTA</label>
                         <input id="citasHasta" type="date" class="field input-glow" onchange="cargarCitas()"
                             style="width:100%; padding:0.75rem 1rem; border-radius:10px; font-size:0.875rem;">
                     </div>
                 </div>
 
+                <!-- Alternador de vista: calendario (mes completo) / lista -->
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1rem;">
+                    <div style="font-size:0.75rem; font-weight:600; color:#6b7280; letter-spacing:0.05em;" id="pistaVistaCitas">CALENDARIO · toca un día para ver su detalle</div>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" id="btnVistaCalendario" onclick="setVistaCitas('calendario')" class="btn-vista-citas activo" title="Vista calendario"><i class="fas fa-calendar-days"></i></button>
+                        <button type="button" id="btnVistaLista" onclick="setVistaCitas('lista')" class="btn-vista-citas" title="Vista lista"><i class="fas fa-list"></i></button>
+                    </div>
+                </div>
+
+                <div id="calendarioCitas"></div>
                 <div id="listaCitas"></div>
             </div>
         </section>
@@ -1124,8 +1343,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const ok = await checkToken();
 
-    if (splash) splash.style.display = 'none';
-    if (ok) { mostrarDashboard(); return; }
+    if (ok) {
+        // Resuelve la marca ANTES de revelar el dashboard. Sin esto, un
+        // usuario de empresa veía un instante el tema default de
+        // SlotBrain hasta que cargaba el cache de empresas.
+        if (!esSuperadminUI() && !marcaDeSesion()) { try { await cargarEmpresas(); } catch {} }
+        if (splash) splash.style.display = 'none';
+        mostrarDashboard();
+        return;
+    }
 
     // Sesión vencida o inválida: fuera también los datos de la barra lateral.
     limpiarSesionLocal();
@@ -1148,12 +1374,32 @@ function limpiarSesionLocal() {
     localStorage.removeItem('adminEmpresaId');
     localStorage.removeItem('adminUserId');
     localStorage.removeItem('adminTelefono');
+    localStorage.removeItem('adminMarca');
+    // Sin sesión no debe sobrar estado en memoria: la marca de la
+    // empresa anterior no puede seguir viva (ni el tema ni estos
+    // caches) para el siguiente login.
+    empresasCache = [];
+    trabajadoresCache = [];
+    serviciosCache = [];
+    empresaServiciosActual = null;
+    empresaCitasActual = null;
+    citasCache = [];
+    editingEmpresaId = null;
+    editingTrabajadorId = null;
+    editingServicioId = null;
+    cerrarTour();
+    cerrarModalDiaCitas();
 }
 
 function mostrarLogin() {
     cerrarSidebar();
+    // Volver al estado visual neutro de SlotBrain: si el usuario estaba
+    // en una empresa con marca propia, el color y el logo quedaban
+    // pegados en la pantalla de login (botón "Iniciar sesión" incluido).
+    aplicarMarcaReal();
     document.getElementById('loginScreen').style.display = 'flex';
     document.getElementById('dashboard').style.display = 'none';
+    document.getElementById('accionesGlobales').style.display = 'none';
 }
 
 /** Rol del usuario en sesión ('superadmin' | 'propietario' | 'staff'). */
@@ -1213,11 +1459,16 @@ function aplicarRol() {
 function mostrarDashboard() {
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('dashboard').style.display = 'flex';
+    document.getElementById('accionesGlobales').style.display = 'flex';
     document.getElementById('sidebarUser').textContent = localStorage.getItem('adminUser') || 'Admin';
     aplicarRol();
     aplicarMarcaReal();
-    // Un usuario de empresa entra directo a sus números; el superadmin ve la plataforma.
-    showSection(esSuperadminUI() ? 'empresas' : 'numeros');
+    // Ambos roles aterrizan en Inicio: orientación antes que cualquier
+    // configuración suelta (el recorrido guiado arranca encima la
+    // primera vez).
+    showSection('inicio');
+    // Recorrido guiado la primera vez (se puede repetir desde el botón ? del menú).
+    try { if (!localStorage.getItem('adminTourVisto')) setTimeout(iniciarTour, 900); } catch {}
 }
 
 // ─────────────────────────────────────────────
@@ -1252,8 +1503,17 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
             localStorage.setItem('adminEmpresaId', data.empresa_id || '');
             localStorage.setItem('adminUserId', data.id || '');
             localStorage.setItem('adminTelefono', data.telefono || '');
+            // Marca de la empresa (o null): permite pintar el tema de una
+            // al mostrar el dashboard, sin esperar cargarEmpresas.
+            localStorage.setItem('adminMarca', JSON.stringify(data.marca || null));
             if (data.debe_cambiar_clave) {
                 document.getElementById('loginAviso').style.display = 'block';
+            }
+            // El login nuevo ya trae la marca y el tema se aplica de una;
+            // si el backend aún no la manda, resolvemos con el fetch antes
+            // de revelar el dashboard para no destellar el tema default.
+            if (!esSuperadminUI() && data.empresa_id && !data.marca) {
+                try { await cargarEmpresas(); } catch {}
             }
             mostrarDashboard();
         } else {
@@ -1303,6 +1563,7 @@ async function apiFetch(method, path, body = null) {
 
 /** Título que muestra la topbar móvil según la sección activa. */
 const TITULOS_SECCION = {
+    inicio: 'Inicio',
     empresas: 'Empresas', miempresa: 'Mi Empresa', numeros: 'Números',
     plantillas: 'Plantillas', trabajadores: 'Profesionales',
     servicios: 'Servicios', citas: 'Citas'
@@ -1343,7 +1604,7 @@ function showSection(sec) {
     cerrarSidebar(); // en móvil, elegir sección cierra el drawer
 
     // Nav items
-    ['empresas','miempresa','numeros','plantillas','trabajadores','servicios','citas'].forEach(s => {
+    ['inicio','empresas','miempresa','numeros','plantillas','trabajadores','servicios','citas'].forEach(s => {
         const el = document.getElementById(`nav-${s}`);
         if (!el) return;
         el.classList.remove('active');
@@ -1354,11 +1615,12 @@ function showSection(sec) {
     active.style.color = 'var(--brand-text)';
 
     // Sections
-    ['Empresas','MiEmpresa','Numeros','Plantillas','Trabajadores','Servicios','Citas'].forEach(s => {
+    ['Inicio','Empresas','MiEmpresa','Numeros','Plantillas','Trabajadores','Servicios','Citas'].forEach(s => {
         const el = document.getElementById(`sec${s}`);
         if (el) el.style.display = 'none';
     });
     const secMap = {
+        inicio: 'secInicio',
         empresas: 'secEmpresas',
         miempresa: 'secMiEmpresa',
         numeros: 'secNumeros',
@@ -1374,13 +1636,175 @@ function showSection(sec) {
     if (t) t.textContent = TITULOS_SECCION[sec] || 'Panel';
 
     // Load
-    if (sec === 'empresas') cargarEmpresas();
+    if (sec === 'inicio') cargarInicio();
+    else if (sec === 'empresas') cargarEmpresas();
     else if (sec === 'miempresa') cargarMiEmpresa();
     else if (sec === 'numeros') cargarEmpresas().then(poblarSelectorEmpresaNumeros);
     else if (sec === 'plantillas') cargarEmpresas().then(poblarSelectorEmpresaPlantillas);
     else if (sec === 'trabajadores') cargarEmpresas().then(cargarTrabajadores);
     else if (sec === 'servicios') poblarSelectorEmpresaServicios();
     else if (sec === 'citas') cargarEmpresas().then(poblarSelectorEmpresaCitas);
+}
+
+// ─────────────────────────────────────────────
+// INICIO (home)
+// Pantalla de arranque para ambos roles: orientación y estado real de
+// la configuración, no métricas complejas (eso vive en Citas).
+// ─────────────────────────────────────────────
+async function asegurarEmpresas() {
+    if (!empresasCache.length) {
+        try {
+            const res = await apiFetch('GET', '/api/admin/empresas');
+            empresasCache = await res.json();
+        } catch (e) { if (e.message !== 'unauthorized') console.error(e); }
+    }
+    return empresasCache;
+}
+
+function cargarInicio() {
+    const bruto = (localStorage.getItem('adminUser') || 'Admin').split('@')[0];
+    const elNombre = document.getElementById('inicioNombre');
+    if (elNombre) elNombre.textContent = bruto.charAt(0).toUpperCase() + bruto.slice(1);
+    cargarInicioChecklist();
+    cargarInicioHoy();
+}
+
+async function cargarInicioChecklist() {
+    const cont = document.getElementById('inicioChecklist');
+    if (!cont) return;
+    cont.innerHTML = '<div class="card" style="padding:2rem; text-align:center; color:#374151; margin-bottom:1.25rem;"><i class="fas fa-spinner fa-spin"></i></div>';
+
+    // Superadmin: resumen de plataforma + atajos (sin checklist, su flujo
+    // de configuración vive en la sección Empresas).
+    if (esSuperadminUI()) {
+        const empresas = await asegurarEmpresas();
+        cont.innerHTML = `
+        <div class="card" style="padding:1.5rem 1.75rem; margin-bottom:1.25rem;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+                <div style="min-width:0;">
+                    <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0 0 4px;"><i class="fas fa-chart-simple" style="color:var(--brand); margin-right:6px;"></i>Tu plataforma</h3>
+                    <p style="font-size:0.78rem; color:#6b7280; margin:0;">${empresas.length} empresa${empresas.length === 1 ? '' : 's'} usando el agente</p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button onclick="showSection('citas')" style="padding:0.6rem 1rem; border-radius:10px; border:1px solid #2a2a35; background:none; color:#9ca3af; cursor:pointer; font-size:0.78rem;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#9ca3af'"><i class="fas fa-calendar-check" style="margin-right:6px;"></i>Ver citas</button>
+                    <button onclick="abrirModalEmpresa()" class="btn-gold" style="padding:0.6rem 1rem; border-radius:10px; border:none; cursor:pointer; font-size:0.78rem;"><i class="fas fa-plus" style="margin-right:6px;"></i>Nueva empresa</button>
+                </div>
+            </div>
+        </div>`;
+        return;
+    }
+
+    // Usuario de empresa: checklist con el estado real de su configuración.
+    const empresaId = empresaIdActual();
+    if (!empresaId) {
+        cont.innerHTML = `
+        <div class="card" style="padding:1.5rem 1.75rem; margin-bottom:1.25rem;">
+            <p style="font-size:0.8rem; color:#9ca3af; margin:0;">Tu usuario aún no está ligado a ninguna empresa. Habla con el administrador de la plataforma.</p>
+        </div>`;
+        return;
+    }
+
+    const [numeros, servicios, trabajadores] = await Promise.all([
+        apiFetch('GET', `/api/admin/numeros/${empresaId}`).then(r => r.ok ? r.json() : []).catch(() => []),
+        apiFetch('GET', `/api/admin/servicios/empresa/${empresaId}`).then(r => r.ok ? r.json() : []).catch(() => []),
+        apiFetch('GET', '/api/admin/trabajadores').then(r => r.ok ? r.json() : []).then(t => t.filter(x => x.empresa_id === empresaId)).catch(() => []),
+    ]);
+
+    const hecho = true, pendNumero = !numeros.some(n => n.activo),
+        pendServicios = servicios.length === 0, pendProfesionales = trabajadores.length === 0;
+    const total = 4, hechos = 1 + (pendNumero ? 0 : 1) + (pendServicios ? 0 : 1) + (pendProfesionales ? 0 : 1);
+
+    // Ítem del checklist: hecho = check verde estático; pendiente = botón
+    // que lleva directo a la sección correspondiente.
+    const item = (hecho2, titulo, seccion, icono) => hecho2
+        ? `<div style="display:flex; align-items:center; gap:10px; padding:0.7rem 0.9rem; border-radius:10px; background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.22);">
+                <i class="fas fa-circle-check" style="color:#86efac;"></i>
+                <span style="font-size:0.8rem; color:#d1d5db;">${titulo}</span>
+                <span style="margin-left:auto; font-size:0.66rem; color:#4b5563;">listo ✓</span>
+            </div>`
+        : `<button type="button" onclick="showSection('${seccion}')" style="display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:0.7rem 0.9rem; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid var(--brand-line); color:inherit; cursor:pointer;" onmouseover="this.style.borderColor='var(--brand)'" onmouseout="this.style.borderColor='var(--brand-line)'">
+                <i class="${icono}" style="color:var(--brand); width:18px; text-align:center;"></i>
+                <span style="font-size:0.8rem; color:#f0f0f0;">${titulo}</span>
+                <i class="fas fa-arrow-right" style="margin-left:auto; color:#6b7280; font-size:0.7rem;"></i>
+            </button>`;
+
+    if (hechos === total) {
+        cont.innerHTML = `
+        <div class="card" style="padding:1.5rem 1.75rem; margin-bottom:1.25rem; border:1px solid rgba(34,197,94,0.3); background:rgba(34,197,94,0.06);">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <i class="fas fa-circle-check" style="color:#86efac; font-size:1.3rem;"></i>
+                <div style="min-width:0;">
+                    <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0 0 2px;">¡Todo listo! Tu agente está activo ✓</h3>
+                    <p style="font-size:0.78rem; color:#9ca3af; margin:0;">Empresa, número, servicios y profesionales configurados. Las citas aparecen en el calendario.</p>
+                </div>
+                <button type="button" onclick="showSection('citas')" class="btn-gold" style="margin-left:auto; padding:0.55rem 1rem; border-radius:10px; border:none; cursor:pointer; font-size:0.78rem; flex-shrink:0;">Ver citas</button>
+            </div>
+        </div>`;
+        return;
+    }
+
+    cont.innerHTML = `
+    <div class="card" style="padding:1.5rem 1.75rem; margin-bottom:1.25rem;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:0.9rem;">
+            <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0;"><i class="fas fa-rocket" style="color:var(--brand); margin-right:6px;"></i>Puesta en marcha</h3>
+            <span class="badge-amber" style="padding:3px 10px; border-radius:99px; font-size:0.68rem;">${hechos} de ${total}</span>
+        </div>
+        <p style="font-size:0.76rem; color:#6b7280; margin:0 0 0.9rem;">Toca un pendiente para completarlo:</p>
+        <div style="display:flex; flex-direction:column; gap:0.5rem;">
+            ${item(hecho, 'Empresa configurada', 'miempresa', 'fas fa-store')}
+            ${item(!pendNumero, 'Número de WhatsApp conectado', 'numeros', 'fab fa-whatsapp')}
+            ${item(!pendServicios, 'Servicios con precio y duración', 'servicios', 'fas fa-concierge-bell')}
+            ${item(!pendProfesionales, 'Profesionales con horario', 'trabajadores', 'fas fa-users')}
+        </div>
+    </div>`;
+}
+
+async function cargarInicioHoy() {
+    const cont = document.getElementById('inicioHoy');
+    if (!cont) return;
+    // El superadmin ve el resumen general arriba; su agenda por empresa
+    // vive en la sección Citas.
+    const empresaId = esSuperadminUI() ? null : empresaIdActual();
+    if (!empresaId) { cont.innerHTML = ''; return; }
+
+    const hoy = hoyISO();
+    const hasta = aISO(new Date(Date.now() + 7 * 86400000));
+    const citas = await apiFetch('GET', `/api/admin/citas/empresa/${empresaId}?fecha_desde=${hoy}&fecha_hasta=${hasta}`)
+        .then(r => r.ok ? r.json() : []).catch(() => []);
+
+    const deHoy = citas.filter(c => c.fecha === hoy).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
+    const proximas = citas.filter(c => c.fecha !== hoy).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).slice(0, 3);
+
+    const fila = c => {
+        const est = COLORES_ESTADO[c.estado] || COLORES_ESTADO.agendada;
+        // Si el cliente no dio nombre, el teléfono hace de identificador.
+        const quien = c.nombre_cliente || c.telefono_cliente || 'Cliente';
+        return `<div style="padding:0.55rem 0.75rem; border-radius:8px; background:rgba(255,255,255,0.03);">
+            <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                <span style="font-family:monospace; color:var(--brand-text); font-size:0.78rem; flex-shrink:0;">${escHtml(c.hora)}</span>
+                <span style="font-size:0.8rem; color:#f0f0f0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(quien)}</span>
+                <span style="margin-left:auto; flex-shrink:0; padding:2px 8px; border-radius:99px; font-size:0.62rem; background:${est.bg}; border:1px solid ${est.bd}; color:${est.fg};">${escHtml(estadoBonito(c.estado))}</span>
+            </div>
+            <div style="display:flex; gap:14px; font-size:0.68rem; color:#6b7280; margin:3px 0 0; flex-wrap:wrap;">
+                <span><i class="fas fa-calendar" style="margin-right:4px;"></i>${escHtml(c.fecha)}</span>
+                ${c.telefono_cliente && c.nombre_cliente ? `<span><i class="fab fa-whatsapp" style="margin-right:4px;"></i>${escHtml(c.telefono_cliente)}</span>` : ''}
+            </div>
+        </div>`;
+    };
+
+    cont.innerHTML = `
+    <div class="card" style="padding:1.5rem 1.75rem;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:0.9rem;">
+            <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0;"><i class="fas fa-calendar-day" style="color:var(--brand); margin-right:6px;"></i>Hoy y próximas</h3>
+            <button type="button" onclick="showSection('citas')" style="padding:0.5rem 0.9rem; border-radius:10px; border:1px solid #2a2a35; background:none; color:#9ca3af; cursor:pointer; font-size:0.74rem;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#9ca3af'">Ver calendario</button>
+        </div>
+        ${deHoy.length
+            ? deHoy.map(fila).join('')
+            : '<p style="font-size:0.78rem; color:#6b7280; margin:0 0 0.5rem;">Hoy no tienes citas. 🎉</p>'}
+        ${proximas.length
+            ? `<p style="font-size:0.7rem; color:#4b5563; margin:0.9rem 0 0.4rem; letter-spacing:0.05em; text-transform:uppercase;">Próximas</p>` + proximas.map(fila).join('')
+            : ''}
+    </div>`;
 }
 
 // ─────────────────────────────────────────────
@@ -1860,7 +2284,15 @@ function renderMarcaSidebar(emp) {
 /** Empresa cuya marca debe verse ahora mismo (null si es superadmin). */
 function empresaDeSesion() {
     if (esSuperadminUI()) return null;
-    return miEmpresaCache();
+    // Primero el cache fresco (tras cargarEmpresas); si aún no cargó, la
+    // marca guardada en el login evita el destello del color default.
+    return miEmpresaCache() || marcaDeSesion();
+}
+
+/** Marca ligera guardada en el login: { nombre, color_primario, logo_url }. */
+function marcaDeSesion() {
+    try { return JSON.parse(localStorage.getItem('adminMarca') || 'null'); }
+    catch { return null; }
 }
 
 function aplicarMarcaReal() {
@@ -2397,14 +2829,14 @@ function poblarSelectorEmpresaServicios() {
 
     // Usuario de empresa: cero selector, su empresa carga directa.
     if (!esSuperadminUI() && propia) {
-        sel.parentElement.style.display = 'none';
+        contenedorDeSelect(sel).style.display = 'none';
         empresaServiciosActual = propia;
         document.getElementById('btnNuevoServicio').style.display = 'flex';
         cargarServicios(propia);
         return;
     }
 
-    sel.parentElement.style.display = 'block';
+    contenedorDeSelect(sel).style.display = 'block';
     sel.innerHTML = '<option value="">— Selecciona una empresa —</option>';
     empresasCache.forEach(e => {
         sel.innerHTML += `<option value="${e.id}">${escHtml(e.nombre)}</option>`;
@@ -3111,6 +3543,10 @@ async function eliminarPlantilla(id, nombre) {
 // CITAS
 // ─────────────────────────────────────────────
 let citasCache = [];
+// Última empresa cargada en Citas: recordar el contexto para recargas
+// (cambio de estado, filtros) aunque el select esté vacío u oculto,
+// como pasa con el usuario de empresa.
+let empresaCitasActual = null;
 
 const COLORES_ESTADO = {
     agendada:    { bg: 'var(--brand-soft)', bd: 'var(--brand-line)',  fg: 'var(--brand-text)' },
@@ -3120,38 +3556,78 @@ const COLORES_ESTADO = {
     no_asistio:  { bg: 'rgba(107,114,128,0.12)',bd: 'rgba(107,114,128,0.3)',fg: '#9ca3af' }
 };
 
+/** Estado legible para la UI: mayúscula inicial ("Confirmada"). En la
+    base los estados viven en minúscula y así deben quedarse. */
+function estadoBonito(estado) {
+    const s = String(estado || '');
+    return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 function poblarSelectorEmpresaCitas() {
     const sel = document.getElementById('selectorEmpresaCitas');
     const propia = empresaIdActual();
 
     // Usuario de empresa: cero selector, sus citas cargan directas.
+    // El id va explícito: su select oculto no tiene options y .value
+    // sería vacío.
     if (!esSuperadminUI() && propia) {
-        sel.parentElement.style.display = 'none';
-        cargarCitas();
+        contenedorDeSelect(sel).style.display = 'none';
+        cargarCitas(propia);
         return;
     }
 
-    sel.parentElement.style.display = 'block';
+    contenedorDeSelect(sel).style.display = 'block';
     sel.innerHTML = '<option value="">— Selecciona una empresa —</option>';
     empresasCache.forEach(e => {
         sel.innerHTML += `<option value="${e.id}">${escHtml(e.nombre)}</option>`;
     });
+    empresaCitasActual = null;
+    // Marca de repueble: el tour guiado la usa para saber cuándo este
+    // selector terminó de asentarse antes de elegir empresa.
+    sel.dataset.repoblado = String(Date.now());
     document.getElementById('listaCitas').innerHTML = '';
+    document.getElementById('calendarioCitas').innerHTML = '';
 }
 
-function onEmpresaCitasChange() { cargarCitas(); }
+function onEmpresaCitasChange() {
+    // Si el superadmin vuelve a "— Selecciona una empresa —", suelta el
+    // contexto recordado para que la carga quede vacía de verdad.
+    if (!document.getElementById('selectorEmpresaCitas').value) empresaCitasActual = null;
+    cargarCitas();
+}
 
-async function cargarCitas() {
-    const empresaId = document.getElementById('selectorEmpresaCitas').value;
+async function cargarCitas(empresaIdForzada = null) {
+    // El id puede llegar forzado (usuario de empresa: su select oculto
+    // nunca se puebla, depender de .value rompía la carga al entrar).
+    // Prioridad: forzado > selector visible > última empresa cargada.
+    const empresaId = empresaIdForzada
+        || document.getElementById('selectorEmpresaCitas').value
+        || empresaCitasActual;
     const el = document.getElementById('listaCitas');
 
-    if (!empresaId) { el.innerHTML = ''; return; }
+    if (!empresaId) {
+        el.innerHTML = '';
+        document.getElementById('calendarioCitas').innerHTML = '';
+        cerrarModalDiaCitas();
+        return;
+    }
+    empresaCitasActual = empresaId;
 
     const params = new URLSearchParams();
-    const desde = document.getElementById('citasDesde').value;
-    const hasta = document.getElementById('citasHasta').value;
-    if (desde) params.set('fecha_desde', desde);
-    if (hasta) params.set('fecha_hasta', hasta);
+    // En vista calendario el rango lo manda el mes visible (con los días
+    // de relleno de la primera y última semana); DESDE/HASTA solo aplican
+    // a la vista de lista.
+    if (vistaCitas === 'calendario') {
+        if (!mesCalendario) { const d = new Date(); mesCalendario = { anio: d.getFullYear(), mes: d.getMonth() }; }
+        const rango = rangoCalendario(mesCalendario);
+        params.set('fecha_desde', rango.desde);
+        params.set('fecha_hasta', rango.hasta);
+    } else {
+        const desde = document.getElementById('citasDesde').value;
+        const hasta = document.getElementById('citasHasta').value;
+        if (desde) params.set('fecha_desde', desde);
+        if (hasta) params.set('fecha_hasta', hasta);
+    }
 
     const query = params.toString();
     el.innerHTML = '<div style="text-align:center; padding:3rem 0; color:#374151;"><i class="fas fa-spinner fa-spin"></i></div>';
@@ -3163,7 +3639,7 @@ async function cargarCitas() {
             return;
         }
         citasCache = await res.json();
-        renderCitas();
+        renderVistaCitas();
     } catch (e) {
         if (e.message !== 'unauthorized') {
             el.innerHTML = '<p style="color:#f87171; font-size:0.85rem;">Error de conexión.</p>';
@@ -3171,57 +3647,410 @@ async function cargarCitas() {
     }
 }
 
-function renderCitas() {
+// ═════════════════════════════════════════════
+// SELECT MODERNO
+// Reemplaza el aspecto del <select> nativo por un control acorde al
+// panel (oscuro, chevron y popup propio). El <select> real queda en el
+// DOM oculto para que .value y onchange sigan funcionando igual; la
+// lista se reconstruye al abrirse, así siempre refleja las options
+// vivas aunque otra parte del código las repueble con innerHTML. Los
+// .value asignados por código (editar empresa, prepararSelectorLlm...)
+// se sincronizan con un chequeo ligero periódico.
+// ═════════════════════════════════════════════
+const SELECTS_MODERNOS = new WeakMap(); // select → { wrap, btn, txt, lista }
+
+function modernizarSelects(raiz = document) {
+    raiz.querySelectorAll('select').forEach(construirSelectModerno);
+}
+
+function construirSelectModerno(sel) {
+    if (!sel.parentNode || sel.dataset.selModerno || sel.closest('.sel-moderno')) return;
+    sel.dataset.selModerno = '1';
+
+    // El estilo inline del select (padding, radio, font-size, ancho)
+    // pasa al botón para respetar la medida del lugar donde vive.
+    const estilo = sel.getAttribute('style') || '';
+    const ancho = estilo.match(/(^|[; ])width\s*:[^;]+/i)?.[0]?.trim() || '';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'sel-moderno';
+    // Sin ancho definido (p. ej. el select de estado en las tarjetas) el
+    // wrapper no debe encogerse en su fila flex, igual que el nativo.
+    wrap.style.cssText = ancho || 'flex-shrink:0;';
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sel-moderno-btn field input-glow';
+    btn.setAttribute('style', estilo);
+    btn.innerHTML = '<span class="sel-txt"></span><i class="fas fa-chevron-down chev"></i>';
+
+    const lista = document.createElement('div');
+    lista.className = 'sel-moderno-lista';
+
+    wrap.appendChild(btn);
+    wrap.appendChild(lista);
+
+    const widget = { wrap, btn, txt: btn.querySelector('.sel-txt'), lista };
+    SELECTS_MODERNOS.set(sel, widget);
+
+    btn.addEventListener('click', () => {
+        if (wrap.classList.contains('abierto')) { cerrarListasSelects(); return; }
+        abrirListaSelect(sel);
+    });
+    btn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            abrirListaSelect(sel);
+        }
+    });
+    lista.addEventListener('keydown', (e) => {
+        const items = Array.from(lista.querySelectorAll('.sel-moderno-opt'));
+        const i = items.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') { e.preventDefault(); items[Math.min(i + 1, items.length - 1)]?.focus(); }
+        if (e.key === 'ArrowUp') { e.preventDefault(); items[Math.max(i - 1, 0)]?.focus(); }
+        if (e.key === 'Enter') { e.preventDefault(); if (i >= 0) escogerOpcionSelect(sel, Number(items[i].dataset.i)); }
+    });
+
+    actualizarTextoSelect(sel);
+}
+
+/** Abre el popup del select: reconstruye la lista desde las options
+    vivas, así que repoblar el select por innerHTML se refleja aquí. */
+function abrirListaSelect(sel) {
+    const w = SELECTS_MODERNOS.get(sel);
+    if (!w) return;
+    cerrarListasSelects();
+    w.lista.innerHTML = Array.from(sel.options).map((o, i) => `
+        <button type="button" class="sel-moderno-opt${i === sel.selectedIndex ? ' sel' : ''}" data-i="${i}">
+            <span>${escHtml(o.text)}</span><i class="fas fa-check check"></i>
+        </button>`).join('');
+    w.lista.querySelectorAll('.sel-moderno-opt').forEach(b => {
+        b.addEventListener('click', () => escogerOpcionSelect(sel, Number(b.dataset.i)));
+    });
+    w.wrap.classList.add('abierto');
+    actualizarTextoSelect(sel);
+    w.lista.querySelector('.sel-moderno-opt.sel')?.focus({ preventScroll: false });
+}
+
+function escogerOpcionSelect(sel, i) {
+    if (!sel.options[i]) return;
+    sel.selectedIndex = i;
+    actualizarTextoSelect(sel);
+    cerrarListasSelects();
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function actualizarTextoSelect(sel) {
+    const w = SELECTS_MODERNOS.get(sel);
+    if (!w) return;
+    const o = sel.options[sel.selectedIndex];
+    const texto = o ? o.text : '';
+    if (w.txt.textContent !== texto) w.txt.textContent = texto;
+}
+
+function cerrarListasSelects() {
+    document.querySelectorAll('.sel-moderno.abierto').forEach(w => w.classList.remove('abierto'));
+}
+
+// Clic fuera cierra cualquier lista abierta.
+document.addEventListener('click', (e) => {
+    if (!e.target.closest('.sel-moderno')) cerrarListasSelects();
+});
+
+// Sincronización ligera: repuebles de options, .value asignados por
+// código y hides/shows del select real no disparan eventos, así que se
+// refrescan todos los widgets cada 300 ms solo cuando algo cambió.
+setInterval(() => {
+    document.querySelectorAll('select[data-sel-moderno]').forEach(sel => {
+        const w = SELECTS_MODERNOS.get(sel);
+        if (!w) return;
+        w.wrap.style.display = sel.style.display === 'none' ? 'none' : '';
+        actualizarTextoSelect(sel);
+    });
+}, 300);
+
+// Inicializa el widget en todos los selects estáticos de la página.
+modernizarSelects();
+
+/** Contenedor con etiqueta de un select (el div que lo envuelve con
+    su label). Con el widget, el padre directo del select es el wrapper:
+    hay que subir un nivel más para ocultar label y control juntos. */
+function contenedorDeSelect(sel) {
+    return sel.closest('.sel-moderno')?.parentElement || sel.parentElement;
+}
+
+// ═════════════════════════════════════════════
+// CALENDARIO DE CITAS
+// Vista de mes embebida sobre la misma fuente de datos (citasCache):
+// la API ya acepta fecha_desde/fecha_hasta, así que no hay cambios de
+// backend. La lista de abajo muestra el detalle del día elegido.
+// ═════════════════════════════════════════════
+let vistaCitas = 'calendario';
+let mesCalendario = null;   // { anio, mes } — mes 0-11
+let diaSeleccionado = null; // 'YYYY-MM-DD'
+
+const NOMBRES_MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const DIAS_SEMANA = ['lun','mar','mié','jue','vie','sáb','dom'];
+
+/** Fecha (Date local) → 'YYYY-MM-DD' con hora de pared, sin offsets UTC. */
+function aISO(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function hoyISO() { return aISO(new Date()); }
+
+/** Rango (con relleno de semana) que cubre el mes visible del calendario.
+    La cuadrícula siempre pinta 42 celdas (6 semanas fijas): el rango
+    arranca el lunes de la semana 1 y termina 41 días después. */
+function rangoCalendario({ anio, mes }) {
+    const offsetIni = (new Date(anio, mes, 1).getDay() + 6) % 7; // semana inicia en lunes
+    const ini = new Date(anio, mes, 1 - offsetIni);
+    return { desde: aISO(ini), hasta: aISO(new Date(anio, mes, 1 - offsetIni + 41)) };
+}
+
+function setVistaCitas(v) {
+    vistaCitas = v;
+    cerrarModalDiaCitas();
+    document.getElementById('btnVistaCalendario').classList.toggle('activo', v === 'calendario');
+    document.getElementById('btnVistaLista').classList.toggle('activo', v === 'lista');
+    document.getElementById('calendarioCitas').style.display = v === 'calendario' ? '' : 'none';
+    // La tarjeta de filtros solo tiene sentido en vista lista; en
+    // calendario, para el superadmin conserva el selector de empresa,
+    // y para el usuario de empresa se oculta entera (quedaría vacía).
+    document.getElementById('filtrosCitas').style.display = (v === 'calendario' && !esSuperadminUI()) ? 'none' : 'grid';
+    document.getElementById('campoCitasDesde').style.display = v === 'calendario' ? 'none' : '';
+    document.getElementById('campoCitasHasta').style.display = v === 'calendario' ? 'none' : '';
+    document.getElementById('pistaVistaCitas').textContent = v === 'calendario'
+        ? 'CALENDARIO · toca un día para ver su detalle'
+        : 'LISTA · usa los filtros DESDE / HASTA para acotar el rango';
+    diaSeleccionado = null;
+    if (v === 'calendario' && !mesCalendario) { const d = new Date(); mesCalendario = { anio: d.getFullYear(), mes: d.getMonth() }; }
+    cargarCitas();
+}
+
+function moverMesCitas(delta) {
+    if (!mesCalendario) { const d = new Date(); mesCalendario = { anio: d.getFullYear(), mes: d.getMonth() }; }
+    const m = new Date(mesCalendario.anio, mesCalendario.mes + delta, 1);
+    mesCalendario = { anio: m.getFullYear(), mes: m.getMonth() };
+    diaSeleccionado = null;
+    cerrarModalDiaCitas();
+    cargarCitas();
+}
+
+function hoyCalendarioCitas() {
+    const d = new Date();
+    mesCalendario = { anio: d.getFullYear(), mes: d.getMonth() };
+    diaSeleccionado = hoyISO();
+    cargarCitas();
+}
+
+function seleccionarDiaCitas(iso) {
+    diaSeleccionado = iso;
+    renderCalendarioCitas(); // solo resalta el día; el día ya está en el cache: sin refetch
+    abrirModalDiaCitas(iso);
+}
+
+function renderVistaCitas() {
+    if (vistaCitas === 'calendario') {
+        renderCalendarioCitas();
+        // El detalle del día vive en su modal, no debajo del calendario.
+        document.getElementById('listaCitas').innerHTML = '';
+        refrescarModalDiaCitas();
+    } else {
+        renderCitas();
+    }
+}
+
+// ═════════════════════════════════════════════
+// MODAL DE DETALLE DEL DÍA (vista calendario)
+// Al tocar un día se abre un modal con las citas de ese día. Se refresca
+// solo tras un cambio de estado, sin cerrarse.
+// ═════════════════════════════════════════════
+let modalDiaAbierto = null; // 'YYYY-MM-DD' del día mostrado, si el modal está abierto
+
+function fechaLegible(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    // toLocaleDateString da minúsculas en español: solo la primera letra
+    // en mayúscula (CSS capitalize pondría "De"/"Del" en mayúscula).
+    const s = new Date(y, m - 1, d).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function listaDelDiaHtml(iso) {
+    const delDia = citasCache.filter(c => c.fecha === iso);
+    if (delDia.length) return delDia.map(tarjetaCitaHtml).join('');
+    return `
+        <div style="text-align:center; padding:2.5rem 0; color:#374151;">
+            <i class="fas fa-calendar-day" style="font-size:2rem; margin-bottom:0.75rem; display:block; color:#1f2937;"></i>
+            <p>No hay citas ese día.</p>
+        </div>`;
+}
+
+function abrirModalDiaCitas(iso) {
+    modalDiaAbierto = iso;
+    document.getElementById('modalDiaCitas')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'modalDiaCitas';
+    overlay.className = 'modal-bg';
+    overlay.style.cssText = 'display:flex; position:fixed; inset:0; z-index:120; align-items:center; justify-content:center; padding:1rem;';
+    overlay.innerHTML = `
+    <div class="modal-box" style="width:100%; max-width:560px; max-height:85vh; overflow-y:auto; padding:1.75rem;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1.25rem;">
+            <h3 style="font-size:1.05rem; font-weight:700; color:#fff; margin:0; min-width:0;">${escHtml(fechaLegible(iso))}</h3>
+            <button type="button" onclick="cerrarModalDiaCitas()" style="background:none; border:none; cursor:pointer; color:#4b5563; font-size:1.1rem; flex-shrink:0;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#4b5563'"><i class="fas fa-times"></i></button>
+        </div>
+        <div id="cuerpoDiaCitas">${listaDelDiaHtml(iso)}</div>
+        <button type="button" onclick="cerrarModalDiaCitas()" style="width:100%; margin-top:1.25rem; padding:0.75rem; border-radius:10px; border:1px solid #2a2a35; background:none; color:#9ca3af; font-size:0.875rem; cursor:pointer;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#9ca3af'">Cerrar</button>
+    </div>`;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) cerrarModalDiaCitas(); });
+    modernizarSelects(overlay);
+}
+
+/** Si el modal del día está abierto, refleja el cache actualizado
+    (p. ej. tras cambiar el estado de una cita desde el propio modal). */
+function refrescarModalDiaCitas() {
+    if (!modalDiaAbierto) return;
+    const overlay = document.getElementById('modalDiaCitas');
+    if (!overlay) { modalDiaAbierto = null; return; }
+    const cuerpo = overlay.querySelector('#cuerpoDiaCitas');
+    if (cuerpo) cuerpo.innerHTML = listaDelDiaHtml(modalDiaAbierto);
+    modernizarSelects(overlay);
+}
+
+function cerrarModalDiaCitas() {
+    modalDiaAbierto = null;
+    document.getElementById('modalDiaCitas')?.remove();
+}
+
+// Estado inicial: calendario. Aplica visibilidad de filtros y del
+// contenedor; la carga real ocurre cuando hay empresa seleccionada.
+setVistaCitas('calendario');
+
+function renderCalendarioCitas() {
+    const cont = document.getElementById('calendarioCitas');
+    if (!mesCalendario) { const d = new Date(); mesCalendario = { anio: d.getFullYear(), mes: d.getMonth() }; }
+    const { anio, mes } = mesCalendario;
+    const hoy = hoyISO();
+    const prefijoMes = `${anio}-${String(mes + 1).padStart(2, '0')}`;
+
+    // Solo cuentan las citas del mes visible: el fetch trae días de
+    // relleno de las semanas contiguas.
+    const porDia = {};
+    let enMes = 0;
+    citasCache.forEach(c => {
+        if (typeof c.fecha !== 'string' || !c.fecha.startsWith(prefijoMes)) return;
+        enMes++;
+        (porDia[c.fecha] = porDia[c.fecha] || []).push(c);
+    });
+
+    const offsetIni = (new Date(anio, mes, 1).getDay() + 6) % 7;
+    const celdas = [];
+    for (let i = 0; i < 42; i++) {
+        const d = new Date(anio, mes, 1 - offsetIni + i);
+        celdas.push({ iso: aISO(d), num: d.getDate(), fuera: d.getMonth() !== mes });
+    }
+
+    cont.innerHTML = `
+    <div class="card" style="padding:1.1rem 1.25rem; margin-bottom:1rem;">
+        <div class="cal-cabecera">
+            <div class="cal-titulo">${NOMBRES_MES[mes]} ${anio}
+                <span style="font-size:0.7rem; font-weight:500; color:#6b7280; text-transform:none; margin-left:6px;">${enMes} cita${enMes === 1 ? '' : 's'}</span>
+            </div>
+            <div style="display:flex; gap:6px;">
+                <button type="button" class="cal-nav" onclick="moverMesCitas(-1)" title="Mes anterior"><i class="fas fa-chevron-left"></i></button>
+                <button type="button" class="cal-nav" onclick="hoyCalendarioCitas()" title="Ir a hoy"><i class="fas fa-calendar-day"></i><span class="cal-nav-texto">Hoy</span></button>
+                <button type="button" class="cal-nav" onclick="moverMesCitas(1)" title="Mes siguiente"><i class="fas fa-chevron-right"></i></button>
+            </div>
+        </div>
+        <div class="cal-grid">
+            ${DIAS_SEMANA.map(d => `<div class="cal-dia-nombre">${d}</div>`).join('')}
+            ${celdas.map(c => {
+                const delDia = porDia[c.iso] || [];
+                const chips = delDia.slice(0, 3).map(x => {
+                    const est = COLORES_ESTADO[x.estado] || COLORES_ESTADO.agendada;
+                    return `<span class="cal-chip" style="background:${est.bg}; border:1px solid ${est.bd}; color:${est.fg};">${escHtml(x.hora)} ${escHtml(x.nombre_cliente || '')}</span>`;
+                }).join('');
+                const dots = delDia.slice(0, 4).map(x => {
+                    const est = COLORES_ESTADO[x.estado] || COLORES_ESTADO.agendada;
+                    return `<span class="cal-dot" style="background:${est.fg};"></span>`;
+                }).join('');
+                const mas = delDia.length > 3 ? `<span class="cal-mas">+${delDia.length - 3} más</span>` : '';
+                const clases = [
+                    'cal-celda',
+                    c.fuera ? 'fuera' : '',
+                    c.iso === hoy ? 'hoy' : '',
+                    c.iso === diaSeleccionado ? 'sel' : '',
+                ].filter(Boolean).join(' ');
+                return `<div class="${clases}" onclick="seleccionarDiaCitas('${c.iso}')" title="${delDia.length ? delDia.length + ' cita(s)' : 'Sin citas'}">
+                    <span class="cal-num">${c.num}</span>
+                    <div style="display:flex; flex-direction:column; gap:3px; min-width:0;">${chips}${mas}</div>
+                    <div class="cal-dots">${dots}</div>
+                </div>`;
+            }).join('')}
+        </div>
+    </div>`;
+}
+
+function renderCitas(lista = citasCache, vacio = 'No hay citas en este rango de fechas.') {
     const el = document.getElementById('listaCitas');
 
-    if (!citasCache.length) {
+    if (!lista.length) {
         el.innerHTML = `
             <div style="text-align:center; padding:3rem 0; color:#374151;">
                 <i class="fas fa-calendar-day" style="font-size:2rem; margin-bottom:0.75rem; display:block; color:#1f2937;"></i>
-                <p>No hay citas en este rango de fechas.</p>
+                <p>${escHtml(vacio)}</p>
             </div>`;
         return;
     }
 
-    el.innerHTML = citasCache.map(c => {
-        const estilo = COLORES_ESTADO[c.estado] || COLORES_ESTADO.agendada;
-        const profesional = c.trabajadores?.nombre;
+    el.innerHTML = lista.map(tarjetaCitaHtml).join('');
+    // Los selects de estado se recrean con cada render: envolverlos de nuevo.
+    modernizarSelects(el);
+}
 
-        // Recordatorios del scheduler: si hubo intentos fallidos, la
-        // cita lleva un badge visible con el motivo del último fallo.
-        const fallidos = Object.entries(c.notificaciones || {})
-            .filter(([, v]) => v && v.estado === 'fallido');
+/** Tarjeta individual de cita. La usan la vista de lista y el modal
+    de detalle del día del calendario. */
+function tarjetaCitaHtml(c) {
+    const estilo = COLORES_ESTADO[c.estado] || COLORES_ESTADO.agendada;
+    const profesional = c.trabajadores?.nombre;
 
-        return `
-        <div class="card fade-in" style="margin-bottom:0.75rem; padding:1.1rem 1.25rem;">
-            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:1rem;">
-                <div style="min-width:0; flex:1;">
-                    <div style="display:flex; align-items:center; gap:8px; margin-bottom:5px; flex-wrap:wrap;">
-                        <h4 style="font-size:0.9rem; font-weight:700; color:#fff; margin:0;">${escHtml(c.nombre_cliente || 'Sin nombre')}</h4>
-                        <span style="padding:2px 8px; border-radius:99px; font-size:0.68rem; background:${estilo.bg}; border:1px solid ${estilo.bd}; color:${estilo.fg};">${escHtml(c.estado)}</span>
-                        ${fallidos.map(([clave, v]) => `
-                            <span class="badge-red" title="${escHtml(v.motivo || '')}" style="padding:2px 8px; border-radius:99px; font-size:0.68rem; cursor:help;">
-                                <i class="fas fa-triangle-exclamation"></i> recordatorio ${escHtml(clave)} fallido
-                            </span>`).join('')}
-                    </div>
-                    <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:0.76rem; color:#6b7280;">
-                        <span><i class="fas fa-calendar" style="margin-right:4px;"></i>${escHtml(c.fecha)}</span>
-                        <span><i class="fas fa-clock" style="margin-right:4px;"></i>${escHtml(c.hora)} · ${c.duracion_minutos || 60} min</span>
-                        <span><i class="fas fa-cut" style="margin-right:4px;"></i>${escHtml(c.nombre_servicio || '—')}</span>
-                        ${profesional ? `<span><i class="fas fa-user" style="margin-right:4px;"></i>${escHtml(profesional)}</span>` : ''}
-                        ${c.telefono_cliente ? `<span><i class="fab fa-whatsapp" style="margin-right:4px;"></i>${escHtml(c.telefono_cliente)}</span>` : ''}
-                    </div>
-                    ${c.estado === 'cancelada' && c.cancelado_por
-                        ? `<p style="font-size:0.72rem; color:#4b5563; margin:6px 0 0;">Cancelada por: ${escHtml(c.cancelado_por)}${c.motivo_cancelacion ? ` — ${escHtml(c.motivo_cancelacion)}` : ''}</p>`
-                        : ''}
+    // Recordatorios del scheduler: si hubo intentos fallidos, la
+    // cita lleva un badge visible con el motivo del último fallo.
+    const fallidos = Object.entries(c.notificaciones || {})
+        .filter(([, v]) => v && v.estado === 'fallido');
+
+    return `
+    <div class="card fade-in" style="margin-bottom:0.75rem; padding:1.1rem 1.25rem;">
+        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:1rem;">
+            <div style="min-width:0; flex:1;">
+                <div style="display:flex; align-items:center; gap:8px; margin-bottom:5px; flex-wrap:wrap;">
+                    <h4 style="font-size:0.9rem; font-weight:700; color:#fff; margin:0;">${escHtml(c.nombre_cliente || 'Sin nombre')}</h4>
+                    <span style="padding:2px 8px; border-radius:99px; font-size:0.68rem; background:${estilo.bg}; border:1px solid ${estilo.bd}; color:${estilo.fg};">${escHtml(estadoBonito(c.estado))}</span>
+                    ${fallidos.map(([clave, v]) => `
+                        <span class="badge-red" title="${escHtml(v.motivo || '')}" style="padding:2px 8px; border-radius:99px; font-size:0.68rem; cursor:help;">
+                            <i class="fas fa-triangle-exclamation"></i> recordatorio ${escHtml(clave)} fallido
+                        </span>`).join('')}
                 </div>
-                <select onchange="cambiarEstadoCita('${c.id}', this.value)" style="background:#16161c; border:1px solid #2a2a35; color:#9ca3af; padding:6px 8px; border-radius:8px; font-size:0.74rem; cursor:pointer; flex-shrink:0;">
-                    ${['agendada','confirmada','completada','cancelada','no_asistio'].map(s =>
-                        `<option value="${s}" ${s === c.estado ? 'selected' : ''}>${s}</option>`).join('')}
-                </select>
+                <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:0.76rem; color:#6b7280;">
+                    <span><i class="fas fa-calendar" style="margin-right:4px;"></i>${escHtml(c.fecha)}</span>
+                    <span><i class="fas fa-clock" style="margin-right:4px;"></i>${escHtml(c.hora)} · ${c.duracion_minutos || 60} min</span>
+                    <span><i class="fas fa-cut" style="margin-right:4px;"></i>${escHtml(c.nombre_servicio || '—')}</span>
+                    ${profesional ? `<span><i class="fas fa-user" style="margin-right:4px;"></i>${escHtml(profesional)}</span>` : ''}
+                    ${c.telefono_cliente ? `<span><i class="fab fa-whatsapp" style="margin-right:4px;"></i>${escHtml(c.telefono_cliente)}</span>` : ''}
+                </div>
+                ${c.estado === 'cancelada' && c.cancelado_por
+                    ? `<p style="font-size:0.72rem; color:#4b5563; margin:6px 0 0;">Cancelada por: ${escHtml(c.cancelado_por)}${c.motivo_cancelacion ? ` — ${escHtml(c.motivo_cancelacion)}` : ''}</p>`
+                    : ''}
             </div>
-        </div>`;
-    }).join('');
+            <select onchange="cambiarEstadoCita('${c.id}', this.value)" style="background:#16161c; border:1px solid #2a2a35; color:#9ca3af; padding:6px 8px; border-radius:8px; font-size:0.74rem; cursor:pointer; flex-shrink:0;">
+                ${['agendada','confirmada','completada','cancelada','no_asistio'].map(s =>
+                    `<option value="${s}" ${s === c.estado ? 'selected' : ''}>${estadoBonito(s)}</option>`).join('')}
+            </select>
+        </div>
+    </div>`;
 }
 
 async function cambiarEstadoCita(id, estado) {
@@ -3272,11 +4101,19 @@ document.querySelectorAll('.modal-bg').forEach(m => {
     m.addEventListener('click', (e) => { if (e.target === m) { if (m.id === 'modalEmpresa') cerrarModalEmpresa(); else cerrarModal(m.id); } });
 });
 
-// Escape key closes modals
+// Escape key closes modals (y primero, el popup del select moderno
+// y el modal de detalle del día). Empresa usa cerrarModalEmpresa:
+// revierte la vista previa de marca que quedara aplicada.
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+        if (document.getElementById('tourTarjeta')) { tourMover(1); return; }
+        if (document.querySelector('.sel-moderno.abierto')) { cerrarListasSelects(); return; }
+        if (document.getElementById('modalDiaCitas')) { cerrarModalDiaCitas(); return; }
         if (sidebarAbierto()) { cerrarSidebar(); return; }
-        ['modalEmpresa','modalNumero','modalPlantilla','modalTrabajador','modalServiciosTrab','modalBloqueo','modalServicio'].forEach(cerrarModal);
+        ['modalEmpresa','modalNumero','modalPlantilla','modalTrabajador','modalServiciosTrab','modalBloqueo','modalServicio'].forEach(id => {
+            if (id === 'modalEmpresa') cerrarModalEmpresa();
+            else cerrarModal(id);
+        });
     }
 });
 
@@ -3298,6 +4135,235 @@ function showToast(msg, type = 'success') {
     toast.style.display = 'block';
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.style.display = 'none', 3500);
+}
+
+// ─────────────────────────────────────────────
+// TEMA CLARO / OSCURO
+// El modo claro se logra invirtiendo toda la pantalla (el panel usa
+// estilos inline oscuros imposibles de sobreescribir uno a uno); lo que
+// debe verse en su color real (imágenes, logos, input de color) se
+// re-invierte con la misma regla CSS. La preferencia vive en
+// localStorage y el head la aplica antes del primer paint.
+// ─────────────────────────────────────────────
+function alternarTema() {
+    const claro = document.documentElement.classList.toggle('modo-claro');
+    try { localStorage.setItem('adminTema', claro ? 'claro' : 'oscuro'); } catch {}
+    actualizarIconoTema();
+}
+
+function actualizarIconoTema() {
+    // El icono muestra lo que pasa al pulsar: en oscuro un sol
+    // ("pasar a claro") y en claro una luna ("pasar a oscuro").
+    const claro = document.documentElement.classList.contains('modo-claro');
+    document.querySelectorAll('[data-icono-tema]').forEach(i => {
+        i.className = claro ? 'fas fa-moon' : 'fas fa-sun';
+    });
+}
+actualizarIconoTema();
+
+// ─────────────────────────────────────────────
+// TOUR GUIADO
+// Recorrido de bienvenida que navega por las secciones y resalta el
+// elemento de cada paso con un foco. Se muestra automáticamente la
+// primera vez que un usuario entra (adminTourVisto) y puede repetirse
+// desde el botón ? del menú. Si el objetivo de un paso no existe (p. ej.
+// una sección que no corresponde al rol), el paso se muestra centrado.
+// ─────────────────────────────────────────────
+let tourPaso = -1;
+let tourPasos = [];
+
+function pasosDelTour() {
+    const admin = esSuperadminUI();
+    return [
+        {
+            titulo: '¡Bienvenido a SlotBrain! 👋',
+            texto: 'Este es el panel donde controlas tu agente de citas por WhatsApp. Te damos un recorrido de 2 minutos por lo esencial. Puedes repetirlo cuando quieras con el botón ? de la esquina superior derecha de la pantalla.',
+        },
+        {
+            seccion: 'inicio', objetivo: '#inicioChecklist',
+            titulo: 'Tu pantalla de arranque',
+            texto: admin
+                ? 'Aquí ves el resumen de tu plataforma y los atajos rápidos. Cada sección del menú configura una parte del agente.'
+                : 'Esta tarjeta te muestra qué te falta por configurar: toca un ítem pendiente para ir directo a esa sección. Cuando esté todo listo, aquí verás también tus citas del día.',
+        },
+        admin ? {
+            seccion: 'empresas', objetivo: '#listaEmpresas',
+            titulo: 'Empresas',
+            texto: 'Cada negocio que usa el agente es una empresa. Aquí las creas y defines su marca (logo, color), moneda, zona horaria y los mensajes que envía el agente.',
+        } : {
+            seccion: 'miempresa', objetivo: '#miEmpresaPanel',
+            titulo: 'Tu empresa',
+            texto: 'Estos son los datos de tu negocio: marca, moneda, zona horaria y los mensajes del agente. Si algo cambia (nombre, color, recordatorios), lo actualizas aquí.',
+        },
+        {
+            seccion: 'numeros', objetivo: admin ? '#contenedorSelectorNumeros' : '#secNumeros h2',
+            titulo: 'Números de WhatsApp',
+            texto: 'El número conecta el agente con tu negocio. Se registra con código de país y el token de Meta queda cifrado. En modo PRUEBA solo puedes escribir a 5 destinatarios verificados; con la línea real pasas a producción.',
+        },
+        {
+            seccion: 'plantillas', objetivo: '#secPlantillas h2',
+            titulo: 'Plantillas',
+            texto: 'Mensajes aprobados por Meta para avisar fuera de la ventana de 24 horas (recordatorios y confirmaciones). Se crean aquí y se envían a revisión en Meta.',
+        },
+        {
+            seccion: 'trabajadores', objetivo: '#secTrabajadores h2',
+            titulo: 'Profesionales',
+            texto: 'Cada profesional tiene su horario (o hereda el de la empresa) y la duración de cada turno. Si no le asignas servicios concretos, ofrece todos.',
+        },
+        {
+            seccion: 'servicios', objetivo: '#secServicios h2',
+            titulo: 'Servicios',
+            texto: 'El catálogo con nombre, precio y duración de cada servicio. El agente lo usa para cotizar y agendar.',
+        },
+        {
+            seccion: 'citas', objetivo: '.cal-cabecera',
+            titulo: 'Citas',
+            texto: 'El calendario muestra las citas por estado (ámbar agendada, verde confirmada, azul completada, rojo cancelada). Toca un día para ver el detalle y cambiar el estado; el icono de lista te da filtros por fecha.',
+        },
+        {
+            seccion: null, objetivo: '#accionesGlobales .btn-tema',
+            titulo: 'Modo claro / oscuro',
+            texto: '¿Prefieres pantalla clara? Cambia el tema aquí cuando quieras: la preferencia queda guardada en tu navegador.',
+        },
+        {
+            titulo: '¡Listo! 🎉',
+            texto: 'Ya conoces lo esencial. Configura en este orden: empresa → número → servicios → profesionales. Al terminar, pruébalo escribiéndole al número conectado desde WhatsApp. Si necesitas este tour otra vez, pulsa el botón ? de la esquina superior derecha o vuelve a Inicio.',
+        },
+    ];
+}
+
+function iniciarTour() {
+    cerrarTour();
+    if (sidebarAbierto()) cerrarSidebar();
+    tourPasos = pasosDelTour();
+    tourPaso = 0;
+
+    const fondo = document.createElement('div');
+    fondo.id = 'tourFondo';
+    const foco = document.createElement('div');
+    foco.id = 'tourSpotlight';
+    const tarjeta = document.createElement('div');
+    tarjeta.id = 'tourTarjeta';
+    document.body.append(fondo, foco, tarjeta);
+    window.addEventListener('resize', posicionarTourPaso);
+
+    mostrarTourPaso();
+}
+
+async function mostrarTourPaso() {
+    const paso = tourPasos[tourPaso];
+    if (!paso) return cerrarTour();
+    const tarjeta = document.getElementById('tourTarjeta');
+
+    // Marca previa a la navegación: permite saber si el repueble asíncrono
+    // del selector de Citas (showSection → poblar) ya terminó.
+    const marcaRepueble = String(Date.now());
+    if (paso.seccion) showSection(paso.seccion);
+    // En el paso de Citas, si el superadmin no ha elegido empresa, se
+    // selecciona la primera para que el calendario se vea en el tour.
+    // showSection('citas') repuebla el selector de forma asíncrona y al
+    // hacerlo RESETEA valor y listas: hay que esperar la marca de
+    // repueble antes de elegir, o la carga queda deshecha (carrera
+    // observada en pruebas).
+    if (paso.seccion === 'citas' && esSuperadminUI()) {
+        const sel = document.getElementById('selectorEmpresaCitas');
+        if (sel) {
+            const inicio = Date.now();
+            while (Number(sel.dataset.repoblado || 0) < Number(marcaRepueble) && Date.now() - inicio < 6000) {
+                await new Promise(r => setTimeout(r, 120));
+            }
+            if (sel.options.length > 1) {
+                if (!sel.value) sel.value = sel.options[1].value;
+                sel.dispatchEvent(new Event('change', { bubbles: true }));
+                // El fetch del calendario tarda un momento: recolocar el
+                // foco cuando ya esté renderizado.
+                setTimeout(posicionarTourPaso, 1600);
+            }
+        }
+    }
+
+    const esUltimo = tourPaso === tourPasos.length - 1;
+    tarjeta.innerHTML = `
+        <h4>${escHtml(paso.titulo)}</h4>
+        <p>${escHtml(paso.texto)}</p>
+        <div class="tour-pie">
+            <span class="tour-progreso">Paso ${tourPaso + 1} de ${tourPasos.length}</span>
+            <span style="display:flex; gap:6px;">
+                ${tourPaso > 0 ? '<button type="button" class="tour-ghost" onclick="tourMover(-1)">Atrás</button>' : ''}
+                <button type="button" class="tour-omitr" onclick="cerrarTour()">Omitir</button>
+                <button type="button" class="tour-next" onclick="tourMover(1)">${esUltimo ? 'Entendido' : 'Siguiente'}</button>
+            </span>
+        </div>`;
+
+    posicionarTourPaso();
+    // Contenido que llega async (checklist del home, calendario de
+    // citas...): recolocar el foco cuando ya esté renderizado.
+    setTimeout(posicionarTourPaso, 1500);
+}
+
+function posicionarTourPaso() {
+    const foco = document.getElementById('tourSpotlight');
+    const tarjeta = document.getElementById('tourTarjeta');
+    if (!foco || !tarjeta) return;
+    const paso = tourPasos[tourPaso];
+    if (!paso) return;
+
+    let objetivo = paso.objetivo ? document.querySelector(paso.objetivo) : null;
+    const margen = 8;
+
+    if (objetivo && (objetivo.offsetParent === null && objetivo.getClientRects().length === 0)) {
+        objetivo = null; // el objetivo no está visible (sección oculta/rol distinto)
+    }
+
+    if (objetivo) {
+        objetivo.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        const r = objetivo.getBoundingClientRect();
+        foco.style.display = '';
+        foco.style.top = `${Math.max(0, r.top - margen)}px`;
+        foco.style.left = `${Math.max(0, r.left - margen)}px`;
+        foco.style.width = `${Math.min(innerWidth - 4, r.width + margen * 2)}px`;
+        foco.style.height = `${r.height + margen * 2}px`;
+    } else {
+        foco.style.display = 'none';
+    }
+
+    // Tarjeta: debajo del objetivo si hay espacio; si no, encima; si no,
+    // centrada en pantalla.
+    const vh = innerHeight, vw = innerWidth;
+    tarjeta.style.top = ''; tarjeta.style.bottom = ''; tarjeta.style.left = '';
+    const alto = tarjeta.offsetHeight, ancho = tarjeta.offsetWidth;
+    if (objetivo) {
+        const r = objetivo.getBoundingClientRect();
+        if (r.bottom + 60 + alto < vh) {
+            tarjeta.style.top = `${Math.min(vh - alto - 10, r.bottom + 16)}px`;
+        } else if (r.top - alto - 60 > 0) {
+            tarjeta.style.top = `${Math.max(10, r.top - alto - 16)}px`;
+        } else {
+            tarjeta.style.top = `${(vh - alto) / 2}px`;
+        }
+        const izq = Math.min(Math.max(12, r.left), vw - ancho - 12);
+        tarjeta.style.left = `${izq}px`;
+    } else {
+        tarjeta.style.top = `${(vh - alto) / 2}px`;
+        tarjeta.style.left = `${(vw - ancho) / 2}px`;
+    }
+}
+
+function tourMover(delta) {
+    const nuevo = tourPaso + delta;
+    if (nuevo < 0) return;
+    if (nuevo >= tourPasos.length) {
+        try { localStorage.setItem('adminTourVisto', '1'); } catch {}
+        return cerrarTour();
+    }
+    tourPaso = nuevo;
+    mostrarTourPaso();
+}
+
+function cerrarTour() {
+    tourPaso = -1;
+    window.removeEventListener('resize', posicionarTourPaso);
+    ['tourFondo', 'tourSpotlight', 'tourTarjeta'].forEach(id => document.getElementById(id)?.remove());
 }
 
 function escHtml(str) {

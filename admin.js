@@ -231,6 +231,19 @@ async function login(req, res) {
         return res.status(500).json({ error: 'Error interno del servidor' });
     }
 
+    // La marca de la empresa viaja en el login para que el panel la pinte
+    // de una (sin esperar cargarEmpresas, que provocaba el destello del
+    // color default de SlotBrain al entrar).
+    let marca = null;
+    if (usuario.empresa_id) {
+        const { data: emp } = await supabase
+            .from('empresas')
+            .select('nombre, color_primario, logo_url')
+            .eq('id', usuario.empresa_id)
+            .maybeSingle();
+        if (emp) marca = emp;
+    }
+
     res.json({
         token,
         id: usuario.id,
@@ -238,7 +251,8 @@ async function login(req, res) {
         rol: usuario.rol,
         empresa_id: usuario.empresa_id,
         telefono: usuario.telefono || null,
-        debe_cambiar_clave: usuario.debe_cambiar_clave === true
+        debe_cambiar_clave: usuario.debe_cambiar_clave === true,
+        marca
     });
 }
 
