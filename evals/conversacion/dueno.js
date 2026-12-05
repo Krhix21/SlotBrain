@@ -16,9 +16,9 @@
 //   - marcar no_asistio y crear bloqueos por horas quedan en la base,
 //   - un trabajador solo ve y cancela SU agenda,
 //   - cada cambio queda en auditoria_agente,
-//   - cita sin confirmar: el reloj avisa al profesional (o al dueño si el
-//     profesional no tiene teléfono); con SÍ se libera y se ofrece a la
-//     lista de espera, con NO se mantiene, y no se avisa dos veces.
+//   - cita sin confirmar: el reloj les pregunta al profesional y al dueño
+//     (vale la primera respuesta); con SÍ se libera y se ofrece a la lista
+//     de espera, con NO se mantiene, y no se avisa dos veces.
 //
 // Datos de prueba (todos se borran al final, salvo --dejar):
 //   - número de bot inerte (phone_number_id 'sbx-test-dueno'),
@@ -195,7 +195,7 @@ const ESCENARIOS = [
     // ── Cita sin confirmar (el reloj avisa; nadie le escribe primero) ──
     {
         id: 'sin-confirmar-libera',
-        nombre: 'Cliente no confirma: el profesional libera y se ofrece a la lista de espera',
+        nombre: 'Cliente no confirma: se pregunta a profesional y dueño; el profesional libera',
         quien: 'andres',
         sinConfirmar: { trabajador: 'andres', conEspera: true },
         pasos: ['sí'],
@@ -209,7 +209,9 @@ const ESCENARIOS = [
             return [
                 chequeo(!!aviso, 'el reloj avisó al profesional asignado (Andrés)'),
                 chequeo(aviso && /1 persona/.test(aviso.texto), 'el aviso dice que hay 1 persona en lista de espera'),
-                chequeo(!enviadosEsc.some(e => e.para === TEL_DUENO && /no confirm|libero/i.test(e.texto)), 'al dueño NO le tocó decidir nada (solo el profesional)'),
+                chequeo(enviadosEsc.some(e => e.para === TEL_DUENO && /no confirm/i.test(e.texto)), 'al dueño también le llegó la pregunta'),
+                chequeo(enviadosEsc.some(e => e.para === TEL_DUENO && /E2E Andrés liberó/.test(e.texto)), 'al dueño se le avisó que Andrés ya liberó la cita'),
+                chequeo(!(await pendienteDe(TEL_DUENO)), 'la pregunta del dueño quedó cerrada (no puede decidir dos veces)'),
                 chequeo(cita?.estado === 'cancelada', `con SÍ la cita queda cancelada (está "${cita?.estado}")`),
                 chequeo(!!alCliente, 'el cliente recibió aviso de que se liberó su cita'),
                 chequeo(convCliente && !convCliente.pending_reminder, 'el recordatorio viejo del cliente ya no puede "confirmar"'),
@@ -251,8 +253,22 @@ const ESCENARIOS = [
         }
     },
     {
+        id: 'sin-confirmar-dueno-responde-primero',
+        nombre: 'El dueño responde NO primero; luego el profesional ya no puede liberar',
+        quien: 'dueno',
+        sinConfirmar: { trabajador: 'andres' },
+        pasos: ['no', { quien: 'andres', texto: 'sí' }],
+        verificar: async ({ enviadosEsc, sc }) => {
+            const cita = await citaPorId(sc.citaId);
+            return [
+                chequeo(enviadosEsc.some(e => e.para === TEL_ANDRES && /dueño decidió mantener/.test(e.texto)), 'al profesional se le avisó que el dueño la mantuvo'),
+                chequeo(cita?.estado === 'agendada', `el "sí" tardío del profesional no la libera (está "${cita?.estado}")`)
+            ];
+        }
+    },
+    {
         id: 'sin-confirmar-profesional-sin-telefono',
-        nombre: 'Profesional sin teléfono: el aviso va al dueño',
+        nombre: 'Profesional sin teléfono: el aviso va solo al dueño',
         quien: 'dueno',
         sinConfirmar: { trabajador: 'bea' },
         pasos: ['sí'],
@@ -262,6 +278,7 @@ const ESCENARIOS = [
             return [
                 chequeo(!!aviso, 'el aviso le llegó al dueño'),
                 chequeo(aviso && /E2E Bea/.test(aviso.texto), 'el aviso al dueño dice de qué profesional es la cita'),
+                chequeo(aviso && !/También le pregunté/.test(aviso.texto), 'no dice que se le preguntó a otro'),
                 chequeo(cita?.estado === 'cancelada', `con SÍ del dueño la cita queda cancelada (está "${cita?.estado}")`)
             ];
         }
@@ -274,7 +291,11 @@ const ESCENARIOS = [
         pasos: [],
         verificar: async ({ enviadosEsc }) => {
             const avisos = enviadosEsc.filter(e => e.para === TEL_ANDRES && /no confirm/i.test(e.texto)).length;
-            return [chequeo(avisos === 1, `un solo aviso al profesional (fueron ${avisos})`)];
+            const avisosDueno = enviadosEsc.filter(e => e.para === TEL_DUENO && /no confirm/i.test(e.texto)).length;
+            return [
+                chequeo(avisos === 1, `un solo aviso al profesional (fueron ${avisos})`),
+                chequeo(avisosDueno === 1, `un solo aviso al dueño (fueron ${avisosDueno})`)
+            ];
         }
     }
 ];
@@ -295,6 +316,12 @@ async function citaDe(nombre, fecha) {
     const { data } = await supabase.from('citas').select('*')
         .eq('empresa_id', EMPRESA.id).eq('fecha', fecha).eq('nombre_cliente', nombre).maybeSingle();
     return data;
+}
+
+async function pendienteDe(tel) {
+    const { data } = await supabase.from('conversaciones').select('pending_owner_action').eq('telefono_cliente', tel);
+    // Solo cuenta la pregunta abierta (la marca "ya resuelta" no decide nada).
+    return (data || []).some(c => c.pending_owner_action?.tipo === sinConfirmar.TIPO_PENDING);
 }
 
 async function citaPorId(id) {
@@ -451,21 +478,28 @@ async function correrEscenario(esc, d) {
         }
     }
 
-    for (const paso of esc.pasos) {
+    for (const pasoRaw of esc.pasos) {
+        // Un paso puede ser texto (lo escribe `quien`) o { quien, texto }.
+        const paso = typeof pasoRaw === 'string' ? pasoRaw : pasoRaw.texto;
+        const quienPaso = typeof pasoRaw === 'string' ? esc.quien : pasoRaw.quien;
+        const telPaso = quienPaso === 'andres' ? TEL_ANDRES : TEL_DUENO;
         const antes = enviados.length;
         await bot.procesarMensajeWhatsapp({
             telefonoBot: bot_.telefono,
             phoneNumberId: bot_.phone_number_id,
-            telefonoCliente: tel,
+            telefonoCliente: telPaso,
             texto: paso,
             porVoz: false,
             messageId: null
         });
-        const nuevas = enviados.slice(antes).filter(e => e.para === tel).map(e => e.texto);
+        const nuevas = enviados.slice(antes).filter(e => e.para === telPaso).map(e => e.texto);
         if (!nuevas.length) nuevas.push('(sin respuesta)');
         respuestas.push(...nuevas);
         porPaso.push({ paso, respuestas: nuevas, estadosTras: await estados(d.manana) });
-        console.log(`  ${esc.quien === 'andres' ? 'trabajador' : 'dueño'}: ${paso}`);
+        for (const e of enviados.slice(antes).filter(e => e.para !== telPaso)) {
+            console.log(`  bot → ${e.para === TEL_ANDRES ? 'profesional' : e.para === TEL_DUENO ? 'dueño' : 'otro'}: ${e.texto.replace(/\n/g, ' ')}`);
+        }
+        console.log(`  ${quienPaso === 'andres' ? 'trabajador' : 'dueño'}: ${paso}`);
         for (const r of nuevas) console.log(`  bot   : ${r.replace(/\n/g, '\n          ')}`);
         await dormir(300);
     }

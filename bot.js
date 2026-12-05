@@ -1221,7 +1221,7 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
                 return;
             }
             if (pendingOwner && esNegacion(texto)) {
-                const r = await agenteDueno.rechazarPendingOwner({ conv });
+                const r = await agenteDueno.rechazarPendingOwner({ conv, rol, empresa: cfg.empresa });
                 await enviar(r.mensaje);
                 await persistir();
                 return;

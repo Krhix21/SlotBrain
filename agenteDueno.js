@@ -640,16 +640,26 @@ async function confirmarPendingOwner({ empresa, rol, conv }) {
     if (p.tipo === 'liberar_cita_sin_confirmar') {
         return require('./sinConfirmar').liberar({ empresa, rol, citaId: p.citaId });
     }
+    if (p.tipo === 'sin_confirmar_resuelta') {
+        return {
+            exitoso: false,
+            mensaje: 'Esa cita ya la resolvió otra persona del equipo, así que no la cambio. ' +
+                'Si de todas formas quieres cancelarla, pídemelo con el nombre del cliente.'
+        };
+    }
 
     return { exitoso: false, mensaje: 'No reconocí la acción pendiente.' };
 }
 
 /** Respuesta NO a una acción pendiente. */
-async function rechazarPendingOwner({ conv }) {
+async function rechazarPendingOwner({ conv, rol = null, empresa = null }) {
     const p = leerPendingOwner(conv);
     conv.pendingOwnerAction = null;
     if (p?.tipo === 'liberar_cita_sin_confirmar') {
-        return require('./sinConfirmar').mantener({ citaId: p.citaId });
+        return require('./sinConfirmar').mantener({ citaId: p.citaId, rol, empresa });
+    }
+    if (p?.tipo === 'sin_confirmar_resuelta') {
+        return { exitoso: true, mensaje: 'Ok, queda como ya se decidió.' };
     }
     return { exitoso: true, mensaje: 'Ok, no hago ese cambio.' };
 }

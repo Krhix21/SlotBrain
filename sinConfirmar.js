@@ -2,8 +2,9 @@
 // Citas sin confirmar → liberar el turno para la lista de espera.
 //
 // Si el cliente recibió el recordatorio y no respondió SÍ/NO a tiempo,
-// el scheduler (notificaciones.js) le avisa al PROFESIONAL asignado
-// (o al propietario si el profesional no tiene teléfono):
+// el scheduler (notificaciones.js) les pregunta al PROFESIONAL asignado
+// y al PROPIETARIO. Vale la primera respuesta; al otro se le cierra la
+// pregunta y se le cuenta qué se decidió:
 //
 //   "Ana no confirmó su cita de hoy a las 15:00. Hay 1 persona en lista
 //    de espera. ¿Libero el turno? SÍ / NO"
@@ -27,6 +28,8 @@ const conversaciones = require('./conversaciones');
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
 
 const TIPO_PENDING = 'liberar_cita_sin_confirmar';
+// Al que no alcanzó a responder: su SÍ/NO ya no decide nada (10 min).
+const TIPO_RESUELTA = 'sin_confirmar_resuelta';
 const CLAVE = 'sin_confirmar';
 
 function politicasSinConfirmar(empresa) {
@@ -111,31 +114,41 @@ async function personasEnEspera({ empresaId, trabajadorId, fecha, hora }) {
     ).length;
 }
 
-/** Profesional asignado; si no tiene teléfono, el propietario. */
-async function destinatario(cita) {
+/**
+ * A quién preguntar: el profesional asignado Y el propietario. Vale la
+ * primera respuesta. Si son el mismo teléfono, se pregunta una vez.
+ */
+async function destinatarios(cita) {
+    const lista = [];
     if (cita.trabajadores?.telefono) {
-        return { telefono: cita.trabajadores.telefono, quien: 'profesional' };
+        lista.push({ telefono: cita.trabajadores.telefono, quien: 'profesional' });
     }
     const notificaciones = require('./notificaciones');
     const dueno = await notificaciones.destinoDueno(cita.empresa_id);
-    return dueno ? { telefono: dueno, quien: 'propietario' } : null;
+    if (dueno && !lista.some(d => d.telefono === dueno)) lista.push({ telefono: dueno, quien: 'propietario' });
+    return lista;
 }
 
-function textoAviso({ cita, quien, enEspera }) {
+function textoAviso({ cita, quien, enEspera, tambien }) {
     const zona = cita.empresas?.zona_horaria || tiempo.ZONA_POR_DEFECTO;
     const cuando = `${tiempo.formatearFechaCercana(cita.fecha, zona)} a las ${horaDeDb(cita.hora)}`;
     const con = quien === 'propietario' && cita.trabajadores?.nombre ? ` con ${cita.trabajadores.nombre}` : '';
     const espera = enEspera > 0
         ? `Hay ${enEspera} persona(s) en lista de espera para esa hora: si la liberas, se le ofrece al primero.`
         : 'No hay nadie en lista de espera para esa hora, pero el turno quedará libre para otros clientes.';
+    const otro = tambien ? `\n(También le pregunté a ${tambien}; vale la primera respuesta.)` : '';
     return `⚠️ ${cita.nombre_cliente || 'El cliente'} no confirmó su cita de ${cita.nombre_servicio || 'servicio'} ` +
-        `${cuando}${con}.\n${espera}\n¿Libero el turno? Responde SÍ para cancelarla o NO para mantenerla.`;
+        `${cuando}${con}.\n${espera}\n¿Libero el turno? Responde SÍ para cancelarla o NO para mantenerla.${otro}`;
 }
 
-/** Avisa por una cita. Devuelve info del aviso o null si no se envió. */
+function nombreDe(quien, cita) {
+    return quien === 'profesional' ? (cita.trabajadores?.nombre || 'el profesional') : 'el dueño';
+}
+
+/** Avisa por una cita. Devuelve info del aviso o null si no salió a nadie. */
 async function avisar(cita, ahoraMs) {
-    const dest = await destinatario(cita);
-    if (!dest) {
+    const lista = await destinatarios(cita);
+    if (!lista.length) {
         await registrar(cita.id, { estado: 'fallido', motivo: 'ni el profesional ni el propietario tienen teléfono', ts: new Date(ahoraMs).toISOString() });
         return null;
     }
@@ -144,41 +157,93 @@ async function avisar(cita, ahoraMs) {
     const botNum = await notificaciones.phoneNumberIdDe(cita.empresa_id);
     if (!botNum?.phone_number_id || !botNum?.telefono) return null;
 
-    // No pisar otra acción que la persona tenga pendiente de responder:
-    // se reintenta en el siguiente ciclo.
+    // Si alguien tiene otra acción pendiente de responder, se espera al
+    // siguiente ciclo para no pisarla.
     const agenteDueno = require('./agenteDueno');
-    const conv = await conversaciones.cargar(botNum.telefono, dest.telefono);
-    if (agenteDueno.leerPendingOwner(conv)) return null;
+    const convs = [];
+    for (const dest of lista) {
+        const conv = await conversaciones.cargar(botNum.telefono, dest.telefono);
+        if (agenteDueno.leerPendingOwner(conv)) return null;
+        convs.push({ dest, conv });
+    }
 
     const enEspera = await personasEnEspera({
         empresaId: cita.empresa_id, trabajadorId: cita.trabajador_id, fecha: cita.fecha, hora: cita.hora
     });
-    const texto = textoAviso({ cita, quien: dest.quien, enEspera });
 
-    const intento = await wa.enviarMensajeTexto(dest.telefono, texto, botNum.phone_number_id, { diagnostico: true });
-    if (!intento?.enviado && !intento?.capturado) {
-        await registrar(cita.id, {
-            estado: 'fallido',
-            motivo: intento?.error ? `[${intento.error.tipo}] ${intento.error.motivo}` : 'el aviso no salió',
-            ts: new Date(ahoraMs).toISOString()
-        });
+    const enviados = [];
+    const fallos = [];
+    for (const { dest, conv } of convs) {
+        const otro = lista.find(d => d !== dest);
+        const texto = textoAviso({ cita, quien: dest.quien, enEspera, tambien: otro ? nombreDe(otro.quien, cita) : null });
+        const intento = await wa.enviarMensajeTexto(dest.telefono, texto, botNum.phone_number_id, { diagnostico: true });
+        if (!intento?.enviado && !intento?.capturado) {
+            fallos.push(intento?.error ? `[${intento.error.tipo}] ${intento.error.motivo}` : `el aviso al ${dest.quien} no salió`);
+            continue;
+        }
+        conv.pendingOwnerAction = {
+            tipo: TIPO_PENDING,
+            citaId: cita.id,
+            creadoEn: Date.now(),
+            // Vale hasta la hora de la cita (no los 10 min de las otras acciones).
+            expiraEn: Date.parse(cita.inicio_utc),
+            resumen: `liberar la cita sin confirmar de ${cita.nombre_cliente} (${cita.fecha} ${horaDeDb(cita.hora)})`
+        };
+        conversaciones.agregarMensaje(conv, 'assistant', texto);
+        await conversaciones.guardar(botNum.telefono, dest.telefono, conv);
+        enviados.push(dest);
+    }
+
+    if (!enviados.length) {
+        await registrar(cita.id, { estado: 'fallido', motivo: fallos.join('; '), ts: new Date(ahoraMs).toISOString() });
         return null;
     }
 
-    conv.pendingOwnerAction = {
-        tipo: TIPO_PENDING,
-        citaId: cita.id,
-        creadoEn: Date.now(),
-        // Vale hasta la hora de la cita (no los 10 min de las otras acciones).
-        expiraEn: Date.parse(cita.inicio_utc),
-        resumen: `liberar la cita sin confirmar de ${cita.nombre_cliente} (${cita.fecha} ${horaDeDb(cita.hora)})`
-    };
-    conversaciones.agregarMensaje(conv, 'assistant', texto);
-    await conversaciones.guardar(botNum.telefono, dest.telefono, conv);
+    await registrar(cita.id, {
+        estado: 'avisado',
+        a: enviados.map(d => d.quien),
+        destinos: enviados,
+        telefonoBot: botNum.telefono,
+        ts: new Date(ahoraMs).toISOString()
+    });
+    console.log(`⚠️  Cita sin confirmar ${cita.id}: aviso a ${enviados.map(d => d.quien).join(' y ')}.`);
+    return { citaId: cita.id, para: enviados.map(d => d.telefono), quienes: enviados.map(d => d.quien), telefonoBot: botNum.telefono, phoneNumberId: botNum.phone_number_id };
+}
 
-    await registrar(cita.id, { estado: 'avisado', a: dest.quien, ts: new Date(ahoraMs).toISOString() });
-    console.log(`⚠️  Cita sin confirmar ${cita.id}: aviso al ${dest.quien}.`);
-    return { citaId: cita.id, para: dest.telefono, quien: dest.quien, telefonoBot: botNum.telefono, phoneNumberId: botNum.phone_number_id };
+/**
+ * Cuando uno responde, al otro se le cierra la pregunta y se le cuenta
+ * qué se decidió (así nadie decide dos veces).
+ */
+async function cerrarOtros({ empresa, citaId, decisorTelefono, texto }) {
+    const { data } = await supabase.from('citas').select('notificaciones').eq('id', citaId).maybeSingle();
+    const reg = data?.notificaciones?.[CLAVE];
+    if (!reg?.destinos?.length || !reg.telefonoBot) return;
+
+    const notificaciones = require('./notificaciones');
+    const botNum = await notificaciones.phoneNumberIdDe(empresa.id);
+    for (const dest of reg.destinos) {
+        if (dest.telefono === decisorTelefono) continue;
+        const conv = await conversaciones.cargar(reg.telefonoBot, dest.telefono);
+        const p = conv.pendingOwnerAction;
+        if (p?.tipo === TIPO_PENDING && p.citaId === citaId) {
+            // Un SÍ/NO tardío no debe llegar al modelo como "cancélala":
+            // se responde fijo durante 10 minutos (sin expiraEn).
+            conv.pendingOwnerAction = { tipo: TIPO_RESUELTA, citaId, creadoEn: Date.now(), resumen: texto };
+        }
+        conversaciones.agregarMensaje(conv, 'assistant', texto);
+        await conversaciones.guardar(reg.telefonoBot, dest.telefono, conv);
+        try {
+            await wa.enviarMensajeTexto(dest.telefono, texto, botNum?.phone_number_id, { diagnostico: true });
+        } catch (e) {
+            console.warn('⚠️  Aviso de decisión (cita sin confirmar):', e.message);
+        }
+    }
+}
+
+function nombreDecisor(rol, cita) {
+    if (rol?.tipo === 'trabajador') return cita?.trabajadores?.nombre || 'El profesional';
+    if (rol?.tipo === 'propietario') return 'El dueño';
+    return 'Alguien del equipo';
 }
 
 /** Ciclo del scheduler. Devuelve los avisos enviados. */
@@ -199,7 +264,7 @@ async function revisar() {
 
 /** Respuesta SÍ: libera la cita. Lo llama agenteDueno.confirmarPendingOwner. */
 async function liberar({ empresa, rol, citaId }) {
-    const { data: cita } = await supabase.from('citas').select('*').eq('id', citaId).maybeSingle();
+    const { data: cita } = await supabase.from('citas').select('*, trabajadores (nombre)').eq('id', citaId).maybeSingle();
     if (!cita) return { exitoso: false, mensaje: 'No encontré esa cita.' };
 
     if (rol?.tipo === 'trabajador' && rol.trabajadorId && cita.trabajador_id !== rol.trabajadorId) {
@@ -276,19 +341,35 @@ async function liberar({ empresa, rol, citaId }) {
         horaDeDb(o.hora_deseada) === horaDeDb(cita.hora)
         && (!o.trabajador_id || o.trabajador_id === cita.trabajador_id));
 
+    const destinoEspera = ofrecida
+        ? ` El turno se le ofreció a ${ofrecida.nombre_cliente || 'la primera persona'} de la lista de espera.`
+        : ' No había nadie en lista de espera para esa hora: el turno quedó libre.';
+
+    await cerrarOtros({
+        empresa, citaId: cita.id, decisorTelefono: rol?.telefono,
+        texto: `ℹ️ ${nombreDecisor(rol, cita)} liberó la cita de ${cita.nombre_cliente} (${horaDeDb(cita.hora)}).${destinoEspera} No hace falta que respondas.`
+    });
+
     return {
         exitoso: true,
-        mensaje: `Listo, liberé la cita de ${cita.nombre_cliente} (${horaDeDb(cita.hora)}) y le avisé.` +
-            (ofrecida
-                ? ` El turno se le ofreció a ${ofrecida.nombre_cliente || 'la primera persona'} de la lista de espera.`
-                : ' No había nadie en lista de espera para esa hora: el turno quedó libre.')
+        mensaje: `Listo, liberé la cita de ${cita.nombre_cliente} (${horaDeDb(cita.hora)}) y le avisé.${destinoEspera}`
     };
 }
 
 /** Respuesta NO: la cita se mantiene. */
-async function mantener({ citaId }) {
+async function mantener({ citaId, rol = null, empresa = null }) {
     await registrar(citaId, { decision: 'mantenida', decisionTs: new Date(tiempo.ahoraMs()).toISOString() });
+    if (empresa) {
+        const { data: cita } = await supabase.from('citas')
+            .select('nombre_cliente, hora, trabajadores (nombre)').eq('id', citaId).maybeSingle();
+        if (cita) {
+            await cerrarOtros({
+                empresa, citaId, decisorTelefono: rol?.telefono,
+                texto: `ℹ️ ${nombreDecisor(rol, cita)} decidió mantener la cita de ${cita.nombre_cliente} (${horaDeDb(cita.hora)}). No hace falta que respondas.`
+            });
+        }
+    }
     return { exitoso: true, mensaje: 'Ok, mantengo la cita como está.' };
 }
 
-module.exports = { TIPO_PENDING, politicasSinConfirmar, debeAvisar, revisar, liberar, mantener };
+module.exports = { TIPO_PENDING, TIPO_RESUELTA, politicasSinConfirmar, debeAvisar, revisar, liberar, mantener };

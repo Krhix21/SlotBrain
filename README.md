@@ -19,9 +19,9 @@ Cloud API · cualquier LLM (configurable en `llm.js`) · Supabase · Google Cale
 - ⏳ **Lista de espera:** si la hora que quiere está ocupada y se libera, el
   primero de la lista recibe la oferta por WhatsApp con una ventana corta.
 - 🕒 **Citas sin confirmar:** si el cliente no responde al recordatorio, el bot
-  le pregunta al **profesional asignado** (o al dueño si el profesional no tiene
-  teléfono) si libera el turno. Con SÍ, la cita se cancela, se avisa al cliente
-  y el hueco se ofrece a la lista de espera.
+  les pregunta al **profesional asignado y al dueño** si libera el turno; vale la
+  primera respuesta y al otro se le avisa lo decidido. Con SÍ, la cita se
+  cancela, se avisa al cliente y el hueco se ofrece a la lista de espera.
 - 🎙️ **Notas de voz:** entiende audios (transcripción con Whisper) y responde con la voz
   clonada del negocio (Qwen3-TTS en Modal).
 - 🧠 **Memoria:** recuerda el nombre del cliente, su último servicio y su último profesional.
