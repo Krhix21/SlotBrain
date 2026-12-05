@@ -10,7 +10,7 @@ const memoria = require('./memoria');
 const numeros = require('./numeros');
 const conversaciones = require('./conversaciones');
 const disponibilidad = require('./disponibilidad');
-const calendar = require('./calendar');
+const agenda = require('./agenda');
 const roles = require('./roles');
 const agenteDueno = require('./agenteDueno');
 const notificaciones = require('./notificaciones');
@@ -341,8 +341,6 @@ function parseArgsBrutos(brutos) {
 // Tools para Groq
 // ============================================================
 
-const calendarOnParaBot = String(process.env.GOOGLE_CALENDAR_ON || '').trim().toLowerCase() === 'true';
-
 const verSlotsTool = {
     type: 'function',
     function: {
@@ -350,9 +348,7 @@ const verSlotsTool = {
         description:
             'Muestra los horarios realmente libres para un servicio en una fecha. ' +
             'Úsala SIEMPRE antes de agendar: devuelve la lista de horas disponibles ' +
-            (calendarOnParaBot
-                ? 'según el Google Calendar de cada profesional. '
-                : 'según el horario de atención del negocio. ') +
+            'según el horario de atención del negocio y las citas ya agendadas. ' +
             'Después de llamarla, NO agendes nada por tu cuenta: ofrece los horarios y espera la confirmación del cliente.',
         parameters: {
             type: 'object',
@@ -517,7 +513,7 @@ async function ejecutarAgendar({ config, bot, args, conv, telefonoCliente, userN
         // con ver_slots": jerga interna con nombre de herramienta.
         // Si el modelo manda agendar cuando ya hay cita vigente (pasa en
         // despedidas tras confirmar), se responde con contexto y no con error.
-        const citaVigente = await calendar.citaVigente({
+        const citaVigente = await agenda.citaVigente({
             empresa: config.empresa,
             telefonoCliente,
             bsuid: conv?.bsuid || null
@@ -544,7 +540,7 @@ async function ejecutarAgendar({ config, bot, args, conv, telefonoCliente, userN
         return { exitoso: false, mensaje: 'Ese profesional ya no está disponible. ¿Te ofrezco otros horarios?' };
     }
 
-    const resultado = await calendar.agendarCita({
+    const resultado = await agenda.agendarCita({
         empresa: config.empresa,
         trabajador,
         servicio,
@@ -585,7 +581,7 @@ async function ejecutarAgendar({ config, bot, args, conv, telefonoCliente, userN
 }
 
 async function ejecutarCancelar({ config, telefonoCliente, conv }) {
-    const cita = await calendar.citaVigente({
+    const cita = await agenda.citaVigente({
         empresa: config.empresa,
         telefonoCliente,
         bsuid: conv?.bsuid || null
@@ -595,10 +591,10 @@ async function ejecutarCancelar({ config, telefonoCliente, conv }) {
         return { exitoso: false, mensaje: 'No encontré ninguna cita tuya para cancelar.' };
     }
 
-    const trabajador = await disponibilidad.obtenerTrabajadores(config.empresa.id, false)
+    const trabajador = await disponibilidad.obtenerTrabajadores(config.empresa.id)
         .then(lista => lista.find(t => t.id === cita.trabajador_id) || null);
 
-    const resultado = await calendar.cancelarCita({
+    const resultado = await agenda.cancelarCita({
         empresa: config.empresa,
         trabajador,
         cita,
@@ -619,7 +615,7 @@ async function ejecutarCancelar({ config, telefonoCliente, conv }) {
 }
 
 async function ejecutarModificar({ config, args, telefonoCliente, conv }) {
-    const cita = await calendar.citaVigente({
+    const cita = await agenda.citaVigente({
         empresa: config.empresa,
         telefonoCliente,
         bsuid: conv?.bsuid || null
@@ -629,10 +625,10 @@ async function ejecutarModificar({ config, args, telefonoCliente, conv }) {
         return { exitoso: false, mensaje: 'No encontré ninguna cita tuya para mover.' };
     }
 
-    const trabajador = await disponibilidad.obtenerTrabajadores(config.empresa.id, false)
+    const trabajador = await disponibilidad.obtenerTrabajadores(config.empresa.id)
         .then(lista => lista.find(t => t.id === cita.trabajador_id) || null);
 
-    const resultado = await calendar.modificarCita({
+    const resultado = await agenda.modificarCita({
         empresa: config.empresa,
         trabajador,
         cita,
@@ -687,7 +683,7 @@ function normalizarFecha(fecha) {
 async function buscarTrabajadorDeSlot(pendiente) {
     if (!pendiente.trabajadorId) return null;
 
-    const lista = await disponibilidad.obtenerTrabajadores(pendiente.empresaId, false);
+    const lista = await disponibilidad.obtenerTrabajadores(pendiente.empresaId);
     return lista.find(t => t.id === pendiente.trabajadorId) || null;
 }
 
@@ -894,7 +890,7 @@ async function procesarToolCall({ nombre, argsCrudos, config, bot, conv, telefon
         if (resultado.fechaPasada) return resultado.mensaje;
 
         const motivo = String(resultado.mensaje || '');
-        const esTecnico = /calendar|calendario|token|panel|base de datos/i.test(motivo);
+        const esTecnico = /agenda|calendario|panel|base de datos/i.test(motivo);
         return esTecnico
             ? 'Ahora mismo no tengo horarios disponibles.'
             : (motivo.replace(/¿Te ofrezco otro día\?/gi, '').trim() || 'No encontré horarios disponibles en los próximos días.');
@@ -1048,7 +1044,7 @@ async function manejarRespuestaRecordatorio({ texto, conv, config, telefonoClien
     }
 
     if (esNegacion(texto)) {
-        const cita = await calendar.citaVigente({
+        const cita = await agenda.citaVigente({
             empresa: config.empresa,
             telefonoCliente,
             bsuid: conv.bsuid || null
@@ -1058,9 +1054,9 @@ async function manejarRespuestaRecordatorio({ texto, conv, config, telefonoClien
         await notificaciones.registrarRespuestaCliente(pendiente.citaId, 'no');
 
         if (cita && cita.id === pendiente.citaId) {
-            const trabajador = await disponibilidad.obtenerTrabajadores(config.empresa.id, false)
+            const trabajador = await disponibilidad.obtenerTrabajadores(config.empresa.id)
                 .then(lista => lista.find(t => t.id === cita.trabajador_id) || null);
-            await calendar.cancelarCita({
+            await agenda.cancelarCita({
                 empresa: config.empresa,
                 trabajador,
                 cita,
@@ -1464,7 +1460,7 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
                 let mover = false;
                 if (conv.ultimaCita
                     && (conv.ultimaCita.fecha !== pendiente.fecha || conv.ultimaCita.hora !== pendiente.hora)) {
-                    const vigente = await calendar.citaVigente({
+                    const vigente = await agenda.citaVigente({
                         empresa: cfg.empresa,
                         telefonoCliente: tel,
                         bsuid: conv?.bsuid || null
@@ -1657,16 +1653,6 @@ async function iniciar() {
     console.log(`✅ ${numerosActivos.length} número(s) de respuesta activo(s):`);
     for (const n of numerosActivos) {
         console.log(`   • ${n.telefono} → ${n.phone_number_id || 'sin phone_number_id'}`);
-    }
-
-    const { data: sinCalendar } = await supabase
-        .from('trabajadores')
-        .select('nombre')
-        .eq('activo', true)
-        .is('correo', null);
-
-    if (sinCalendar?.length) {
-        console.warn(`⚠️  ${sinCalendar.length} profesional(es) sin Google Calendar: ${sinCalendar.map(t => t.nombre).join(', ')}`);
     }
 }
 

@@ -17,20 +17,15 @@
 //   node evals/conversacion/cliente.js --sin-juez          # sin juez LLM (el agente humano juzga después)
 //   node evals/conversacion/cliente.js --nichos            # 3 estilos: clínica formal / barbería casual / spa
 //   node evals/conversacion/cliente.js --dejar             # NO borra citas/conversaciones de prueba
-//   node evals/conversacion/cliente.js --empresa "Otra"    # otra empresa (nunca una con calendario real)
+//   node evals/conversacion/cliente.js --empresa "Otra"    # otra empresa (nunca un negocio real)
 //
 // Seguridad:
-//   - Fuerza GOOGLE_CALENDAR_ON=false: las citas de prueba quedan SOLO
-//     en la base, jamás en un Google Calendar.
-//   - Rechaza empresas con calendario real (Xheros) salvo --forzar.
+//   - Rechaza empresas reales (Xheros) salvo --forzar.
 //   - Clientes con teléfonos falsos únicos por corrida; al final borra
 //     sus citas, sus conversaciones y el número de prueba.
 // ============================================================
 
 require('dotenv').config({ path: require('path').join(__dirname, '..', '..', '.env') });
-
-// Seguridad: sin Google Calendar en esta corrida (aunque el .env diga otra cosa).
-process.env.GOOGLE_CALENDAR_ON = 'false';
 
 const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
@@ -356,13 +351,13 @@ function escribirReporte({ empresa, servicio, dia1, dia2, resultados, media, con
             require('fs').writeFileSync(progresoPath, '', 'utf8');
         } catch (_) {}
 
-        // 1) Empresa destino (nunca una con calendario real).
+        // 1) Empresa destino (nunca un negocio real).
         const { data: empresaData, error: eEmpresa } = await supabase
             .from('empresas').select('*').ilike('nombre', NOMBRE_EMPRESA).maybeSingle();
         if (eEmpresa) throw new Error('No pude leer la empresa: ' + eEmpresa.message);
         if (!empresaData) throw new Error(`No existe la empresa "${NOMBRE_EMPRESA}".`);
         if (!FORZAR && /xheros/i.test(empresaData.nombre)) {
-            throw new Error('Xheros tiene calendario real: no se usa para pruebas. Usa la clínica de prueba.');
+            throw new Error('Xheros es un negocio real: no se usa para pruebas. Usa la clínica de prueba.');
         }
         empresa = empresaData;
         estiloOriginal = empresa.estilo || {};
@@ -383,7 +378,7 @@ function escribirReporte({ empresa, servicio, dia1, dia2, resultados, media, con
         tiempo.setAhoraSimulado(RELOJ_ISO);
         console.log(`Empresa: ${empresa.nombre}`);
         console.log(`Reloj simulado: ${RELOJ_ISO} (${tiempo.hoyEnZona(empresa.zona_horaria || 'America/Bogota')} ${tiempo.horaAhoraEnZona(empresa.zona_horaria || 'America/Bogota')})`);
-        console.log(`Seguridad: GOOGLE_CALENDAR_ON forzado a false para esta corrida.\n`);
+        console.log('');
 
         // 2) Servicios reales (para los precios válidos y los guiones).
         const { data: servicios, error: eServ } = await supabase
@@ -562,7 +557,7 @@ function escribirReporte({ empresa, servicio, dia1, dia2, resultados, media, con
         try {
             marcarProgreso('Prueba lista de espera: inicio');
             const listaEspera = require(path.join(__dirname, '..', '..', 'listaEspera'));
-            const calendar = require(path.join(__dirname, '..', '..', 'calendar'));
+            const agenda = require(path.join(__dirname, '..', '..', 'agenda'));
 
             const rSlots = await disponibilidad.obtenerSlots({
                 empresa, servicios, fecha: dia2.fecha,
@@ -610,7 +605,7 @@ function escribirReporte({ empresa, servicio, dia1, dia2, resultados, media, con
             // Caso 1: se libera el turno y el primero de la lista lo toma.
             const telA = telefonoFalso(); telefonosFalsos.push(telA);
             const telB = telefonoFalso(); telefonosFalsos.push(telB);
-            const citaA = await calendar.agendarCita({
+            const citaA = await agenda.agendarCita({
                 empresa, trabajador: trabajadorL, servicio,
                 fecha: dia2.fecha, hora: slotL.hora,
                 telefonoCliente: telA, nombreCliente: 'Cliente A de prueba'
@@ -619,7 +614,7 @@ function escribirReporte({ empresa, servicio, dia1, dia2, resultados, media, con
             await registrarEnLista(telB, 'Cliente B de prueba');
 
             let antesMsg = enviados.length;
-            await calendar.cancelarCita({ empresa, trabajador: trabajadorL, cita: citaA.cita, canceladoPor: 'cliente' });
+            await agenda.cancelarCita({ empresa, trabajador: trabajadorL, cita: citaA.cita, canceladoPor: 'cliente' });
             const avisoB = enviados.slice(antesMsg).map(e => e.texto).join(' | ');
             let filaB = await filaDe(telB);
             if (!/se liberó/i.test(avisoB) || filaB?.estado !== 'avisada') {
@@ -637,7 +632,7 @@ function escribirReporte({ empresa, servicio, dia1, dia2, resultados, media, con
             // Caso 2: la oferta vence sin respuesta y el barrido la cierra.
             const telC = telefonoFalso(); telefonosFalsos.push(telC);
             await registrarEnLista(telC, 'Cliente C de prueba');
-            await calendar.cancelarCita({ empresa, trabajador: trabajadorL, cita: citaB, canceladoPor: 'cliente' });
+            await agenda.cancelarCita({ empresa, trabajador: trabajadorL, cita: citaB, canceladoPor: 'cliente' });
             let filaC = await filaDe(telC);
             if (filaC?.estado !== 'avisada') fallosLista.push(`aviso al cliente C: estado=${filaC?.estado || 'sin fila'}`);
 
@@ -657,7 +652,7 @@ function escribirReporte({ empresa, servicio, dia1, dia2, resultados, media, con
 
             // Caso 3: el primero dice NO y la oferta pasa al siguiente.
             const telD = telefonoFalso(); telefonosFalsos.push(telD);
-            const citaD = await calendar.agendarCita({
+            const citaD = await agenda.agendarCita({
                 empresa, trabajador: trabajadorL, servicio,
                 fecha: dia2.fecha, hora: slotL.hora,
                 telefonoCliente: telD, nombreCliente: 'Cliente D de prueba'
@@ -668,7 +663,7 @@ function escribirReporte({ empresa, servicio, dia1, dia2, resultados, media, con
             await registrarEnLista(telE, 'Cliente E de prueba');
             await registrarEnLista(telF, 'Cliente F de prueba');
 
-            await calendar.cancelarCita({ empresa, trabajador: trabajadorL, cita: citaD.cita, canceladoPor: 'cliente' });
+            await agenda.cancelarCita({ empresa, trabajador: trabajadorL, cita: citaD.cita, canceladoPor: 'cliente' });
             const filaE = await filaDe(telE);
             const filaF1 = await filaDe(telF);
             if (filaE?.estado !== 'avisada') fallosLista.push(`primero de la lista: E quedó en ${filaE?.estado || 'sin fila'}, esperaba avisada`);

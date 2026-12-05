@@ -34,8 +34,8 @@ const VENTANA_DEFAULT_MIN = 30;
 // La pregunta "¿te dejo en la lista?" caduca igual que una reserva pendiente.
 const TTL_PREGUNTA_MS = 30 * 60 * 1000;
 
-// calendar/disponibilidad/notificaciones se requieren dentro de las
-// funciones: calendar.js y notificaciones.js llaman a este módulo y un
+// agenda/disponibilidad/notificaciones se requieren dentro de las
+// funciones: agenda.js y notificaciones.js llaman a este módulo y un
 // require en la cima crearía dependencias circulares.
 
 function ventanaMinutos(empresa) {
@@ -98,7 +98,7 @@ async function registrar({
 }
 
 /**
- * Llamado por calendar.js cuando un turno queda libre (cancelación o
+ * Llamado por agenda.js cuando un turno queda libre (cancelación o
  * movimiento). Busca al primero de la lista para ese turno exacto,
  * revalida que siga libre y le envía la oferta por WhatsApp.
  * @returns {Promise<boolean>} true si se envió una oferta
@@ -239,7 +239,7 @@ async function guardarPendingOferta({ telefonoBot, telefonoCliente, pending }) {
 
 /** El cliente respondió SÍ a la oferta: revalida todo y agenda. */
 async function confirmarOferta({ conv, config, telefonoCliente }) {
-    const calendar = require('./calendar');
+    const agenda = require('./agenda');
     const disponibilidad = require('./disponibilidad');
     const notificaciones = require('./notificaciones');
 
@@ -265,7 +265,7 @@ async function confirmarOferta({ conv, config, telefonoCliente }) {
         };
     }
 
-    const trabajador = await disponibilidad.obtenerTrabajadores(config.empresa.id, false)
+    const trabajador = await disponibilidad.obtenerTrabajadores(config.empresa.id)
         .then(lista => lista.find(t => t.id === fila.trabajador_id) || null);
 
     if (!trabajador) {
@@ -283,7 +283,7 @@ async function confirmarOferta({ conv, config, telefonoCliente }) {
         : { data: null };
 
     // Revalidación 2 (última barrera): agendarCita vuelve a confirmar el slot.
-    const resultado = await calendar.agendarCita({
+    const resultado = await agenda.agendarCita({
         empresa: config.empresa,
         trabajador,
         servicio: servicio || { id: null, nombre: 'Servicio', duracion_minutos: 60 },
@@ -343,7 +343,7 @@ async function rechazarOferta({ conv, config }) {
     // El turno sigue libre: se le ofrece al siguiente de la lista.
     if (oferta?.fecha && oferta?.hora && oferta?.trabajadorId) {
         const disponibilidad = require('./disponibilidad');
-        const trabajador = await disponibilidad.obtenerTrabajadores(config.empresa.id, false)
+        const trabajador = await disponibilidad.obtenerTrabajadores(config.empresa.id)
             .then(lista => lista.find(t => t.id === oferta.trabajadorId) || null);
         if (trabajador) {
             await revisarLiberacion({

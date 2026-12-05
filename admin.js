@@ -3,7 +3,6 @@ const crypto = require('crypto');
 const numeros = require('./numeros');
 const bot = require('./bot');
 const roles = require('./roles');
-const { firmarLink } = require('./auth');
 const { zonedToUtc } = require('./tiempo');
 const tokensMeta = require('./tokensMeta');
 const voz = require('./voz');
@@ -585,8 +584,8 @@ async function deleteUsuario(req, res) {
 
 /**
  * Copia SOLO las claves permitidas del body.
- * Evita mass assignment: sin esto, un PUT podía mandar
- * `{ "refresh_token": "..." }` y cambiar credenciales ajenas.
+ * Evita mass assignment: sin esto, un PUT podía mandar columnas
+ * internas (ids de otra empresa, campos de sistema) y pisarlas.
  */
 function soloCampos(body, permitidos) {
     const salida = {};
@@ -1054,8 +1053,6 @@ async function deleteNumero(req, res) {
 // Trabajadores
 // ============================================
 
-// NOTA: refresh_token y correo NUNCA son editables desde aquí.
-// El refresh_token solo se escribe en el callback de Google (auth.js).
 const CAMPOS_TRABAJADOR = [
     'nombre', 'empresa_id', 'telefono', 'horario',
     'slot_minutos', 'orden', 'activo'
@@ -1127,54 +1124,6 @@ async function updateTrabajador(req, res) {
         res.json(data);
     } catch (error) {
         servidorError(res, 'Error actualizando trabajador', error);
-    }
-}
-
-/** Genera el link firmado para que un trabajador enlace SU calendario. */
-async function linkCalendar(req, res) {
-    try {
-        if (!(await puedeOperarTrabajador(req, res, req.params.id))) return;
-
-        const { data: trabajador, error } = await supabase
-            .from('trabajadores')
-            .select('id, nombre, correo')
-            .eq('id', req.params.id)
-            .maybeSingle();
-
-        if (error) throw error;
-        if (!trabajador) return fallo(res, 'Trabajador no encontrado', 404);
-
-        const base = process.env.PUBLIC_URL
-            || `${req.protocol}://${req.get('host')}`;
-
-        const url = `${base}/auth/google?token=${firmarLink(trabajador.id)}`;
-
-        res.json({ url, ya_conectado: !!trabajador.correo, correo: trabajador.correo });
-    } catch (error) {
-        if (/secreto de vinculaci/i.test(error.message)) {
-            return res.status(500).json({ error: 'El servidor no tiene SECRETO_ENLACE configurado.' });
-        }
-        servidorError(res, 'Error generando link de calendar', error);
-    }
-}
-
-async function desconectarCalendar(req, res) {
-    try {
-        if (!(await puedeOperarTrabajador(req, res, req.params.id))) return;
-
-        const { data, error } = await supabase
-            .from('trabajadores')
-            .update({ refresh_token: null, correo: null })
-            .eq('id', req.params.id)
-            .select('id, nombre')
-            .single();
-
-        if (error) throw error;
-        if (!data) return fallo(res, 'Trabajador no encontrado', 404);
-
-        res.json({ ok: true });
-    } catch (error) {
-        servidorError(res, 'Error desconectando calendario', error);
     }
 }
 
@@ -1922,7 +1871,7 @@ async function getCitasByEmpresa(req, res) {
     }
 }
 
-/** Cita creada a mano desde el panel: no lleva evento de Google. */
+/** Cita creada a mano desde el panel. */
 async function createCita(req, res) {
     try {
         const updates = soloCampos(req.body, CAMPOS_CITA_MANUAL);
@@ -1947,7 +1896,7 @@ async function createCita(req, res) {
 
         // La hora de pared debe nacer con su instante real: sin
         // inicio_utc el scheduler de recordatorios nunca vería la cita.
-        // (Las citas agendadas por el bot ya lo hacen vía calendar.js.)
+        // (Las citas agendadas por el bot ya lo hacen vía agenda.js.)
         const { data: empresaZ } = await supabase
             .from('empresas')
             .select('zona_horaria')
@@ -2037,8 +1986,6 @@ function setupAdminRoutes(app) {
     app.get('/api/admin/trabajadores', requireAuth, getTrabajadores);
     app.post('/api/admin/trabajadores', requireAuth, createTrabajador);
     app.put('/api/admin/trabajadores/:id', requireAuth, updateTrabajador);
-    app.get('/api/admin/trabajadores/:id/calendar-link', requireAuth, linkCalendar);
-    app.delete('/api/admin/trabajadores/:id/calendar', requireAuth, desconectarCalendar);
     app.get('/api/admin/trabajadores/:id/servicios', requireAuth, getServiciosDeTrabajador);
     app.put('/api/admin/trabajadores/:id/servicios', requireAuth, setServiciosDeTrabajador);
 

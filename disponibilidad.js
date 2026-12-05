@@ -3,20 +3,14 @@
 //
 // Responde: "¿quién está libre, para qué servicio, en qué fecha?"
 //
-// Para cada trabajador con calendario enlazado:
+// Agenda propia, sin calendario externo. Para cada trabajador activo:
 //   1. Se toma su horario (el propio, o el de la empresa si no tiene)
 //   2. Se generan slots de N minutos dentro de ese horario
-//   3. Se restan los bloques ocupados de SU Google Calendar (freebusy)
+//   3. Se restan sus citas vigentes de la tabla `citas`
 //   4. Se restan los bloqueos de la tabla `bloqueos`
-//
-// freebusy.query devuelve {busy:[{start,end}]} y acepta un `items[]` con
-// hasta 50 calendarios, pero usando las credenciales de QUIEN LLAMA. Como
-// cada trabajador tiene su propio refresh_token, hay que hacer una llamada
-// por trabajador. Con 1-10 trabajadores son 1-10 llamadas baratas.
 // ============================================================
 
 const { createClient } = require('@supabase/supabase-js');
-const { crearCalendar } = require('./googleAuth');
 const {
     HORARIO_POR_DEFECTO,
     ZONA_POR_DEFECTO,
@@ -34,26 +28,20 @@ const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY
 
 const MAX_SLOTS_POR_TRABAJADOR = 24;
 
-// ----------------------------------------------------------------
-// Interruptor de Google Calendar.
-//
-// GOOGLE_CALENDAR_ON=false (o sin definir) = MODO SIN CALENDARIO:
-//   - Se consideran TODOS los profesionales activos, no solo los que
-//     tienen Calendar enlazado.
-//   - La disponibilidad se calcula con el horario configurado menos
-//     las citas confirmadas en la base y los bloqueos del panel
-//     (en vez del freebusy de Google).
-//   - Las citas se registran en `citas` sin evento de Google.
-// El código de Calendar queda intacto: basta con poner la variable
-// en true y redesplegar para volver al modo con calendario.
-// ----------------------------------------------------------------
-const CALENDAR_ON = String(process.env.GOOGLE_CALENDAR_ON || '').trim().toLowerCase() === 'true';
+// Estados que ocupan la agenda (las mismas que agenda.js trata como vigentes).
+// La cita creada a mano en el panel puede quedar 'agendada': también ocupa.
+const ESTADOS_QUE_OCUPAN = ['agendada', 'confirmada'];
 
-/** Trabajadores de una empresa que tienen calendario realmente enlazado. */
-async function obtenerTrabajadores(empresaId, soloConCalendar = true) {
+// Para ver citas que EMPIEZAN antes del rango consultado pero se cruzan con
+// él (cita 10:00-11:00 vs. slot 10:30), la consulta arranca este margen antes.
+// Ningún servicio dura más de un día.
+const MARGEN_CITAS_PREVIAS_MS = 24 * 60 * 60 * 1000;
+
+/** Trabajadores activos de una empresa. */
+async function obtenerTrabajadores(empresaId) {
     let consulta = supabase
         .from('trabajadores')
-        .select('id, nombre, correo, refresh_token, empresa_id, horario, slot_minutos, orden, activo')
+        .select('id, nombre, empresa_id, horario, slot_minutos, orden, activo')
         .eq('empresa_id', empresaId)
         .eq('activo', true)
         .order('orden');
@@ -65,11 +53,7 @@ async function obtenerTrabajadores(empresaId, soloConCalendar = true) {
         return [];
     }
 
-    const trabajadores = data || [];
-    const exigirCalendar = CALENDAR_ON && soloConCalendar;
-    return exigirCalendar
-        ? trabajadores.filter(t => t.refresh_token && t.correo)
-        : trabajadores;
+    return data || [];
 }
 
 /**
@@ -174,23 +158,19 @@ function sumarDia(fechaISO) {
 }
 
 /**
- * Bloques ocupados de un trabajador según el modo:
- *   - Con calendario: freebusy de su Google Calendar.
- *   - Sin calendario: las citas confirmadas en la base (`citas`), que
- *     ocupan igual que un evento. Así no hay doble reserva aunque
- *     Google no participe.
+ * Bloques ocupados de un trabajador: sus citas vigentes en `citas`.
+ * Trae también las que empezaron antes de `desdeIso` y siguen en curso;
+ * `solapa` descarta después las que no se cruzan.
  */
-async function ocupadoDeTrabajador(trabajador, desdeIso, hastaIso, zona) {
-    if (CALENDAR_ON) {
-        return consultarOcupado(trabajador, desdeIso, hastaIso, zona);
-    }
+async function ocupadoDeTrabajador(trabajador, desdeIso, hastaIso) {
+    const desdeConMargen = new Date(new Date(desdeIso).getTime() - MARGEN_CITAS_PREVIAS_MS).toISOString();
 
     const { data, error } = await supabase
         .from('citas')
         .select('inicio_utc, duracion_minutos')
         .eq('trabajador_id', trabajador.id)
-        .eq('estado', 'confirmada')
-        .gte('inicio_utc', desdeIso)
+        .in('estado', ESTADOS_QUE_OCUPAN)
+        .gte('inicio_utc', desdeConMargen)
         .lt('inicio_utc', hastaIso);
 
     if (error) {
@@ -209,49 +189,6 @@ async function ocupadoDeTrabajador(trabajador, desdeIso, hastaIso, zona) {
         }),
         inaccesible: false
     };
-}
-
-/** Bloques ocupados del calendario de un trabajador, en ms. */
-async function consultarOcupado(trabajador, desdeIso, hastaIso, zona) {
-    try {
-        const calendar = crearCalendar(trabajador.refresh_token);
-
-        // Los parámetros van dentro de `requestBody`: el body de la petición
-        // solo se toma de ahí (o de `resource`). Pasados planos acaban en el
-        // query string y Google responde "Missing timeMin parameter".
-        const { data } = await calendar.freebusy.query({
-            requestBody: {
-                timeMin: desdeIso,
-                timeMax: hastaIso,
-                timeZone: zona,
-                items: [{ id: 'primary' }]
-            }
-        });
-
-        const entrada = data?.calendars?.['primary'] || Object.values(data?.calendars || {})[0];
-
-        if (entrada?.errors?.length) {
-            console.warn(
-                `⚠️  No se pudo leer el calendario de ${trabajador.nombre || trabajador.id}:`,
-                entrada.errors.map(e => e.reason).join(', ')
-            );
-            return { bloques: [], inaccesible: true };
-        }
-
-        return {
-            bloques: (entrada?.busy || []).map(b => ({
-                inicio: new Date(b.start).getTime(),
-                fin: new Date(b.end).getTime()
-            })),
-            inaccesible: false
-        };
-    } catch (error) {
-        console.error(
-            `❌ Error consultando el calendario de ${trabajador.nombre || trabajador.id}:`,
-            error.message
-        );
-        return { bloques: [], inaccesible: true };
-    }
 }
 
 function solapa(inicioMs, finMs, bloques) {
@@ -297,13 +234,12 @@ async function slotsDeTrabajador({ trabajador, empresa, fecha, duracionMinutos, 
         ocupadoDeTrabajador(
             trabajador,
             zonedToUtc(fecha, '00:00', zona).toISOString(),
-            zonedToUtc(fecha, '23:59', zona).toISOString(),
-            zona
+            zonedToUtc(fecha, '23:59', zona).toISOString()
         ),
         obtenerBloqueos(trabajador.id, fecha)
     ]);
 
-    // El calendario no se pudo leer: no prometemos horas que no pudimos
+    // La agenda no se pudo leer: no prometemos horas que no pudimos
     // verificar. El motivo sube para no reportarlo como "día sin horas".
     if (ocupado.inaccesible) return { slots: [], inaccesible: true };
 
@@ -365,12 +301,8 @@ async function obtenerSlots({ empresa, servicios = [], fecha, duracionMinutos = 
             slots: [],
             trabajadores: [],
             motivo: trabajadorId
-                ? (CALENDAR_ON
-                    ? 'Ese profesional todavía no tiene un Google Calendar conectado.'
-                    : 'Ese profesional no está disponible.')
-                : (CALENDAR_ON
-                    ? 'Ningún profesional tiene un Google Calendar conectado.'
-                    : 'No hay profesionales activos en este negocio.')
+                ? 'Ese profesional no está disponible.'
+                : 'No hay profesionales activos en este negocio.'
         };
     }
 
@@ -405,13 +337,12 @@ async function obtenerSlots({ empresa, servicios = [], fecha, duracionMinutos = 
         .map(r => ({
             id: r.trabajador.id,
             nombre: r.trabajador.nombre || 'el profesional',
-            correo: r.trabajador.correo,
             slots: r.slots.map(s => s.hora)
         }));
 
-    // Un calendario ilegible y un día lleno se ven igual desde afuera, pero
-    // no son lo mismo: sin este motivo el bot responde "no hay horas libres"
-    // y el problema real (el token vencido) solo aparece en el log.
+    // Una agenda ilegible (error de base) y un día lleno se ven igual desde
+    // afuera, pero no son lo mismo: sin este motivo el bot respondería
+    // "no hay horas libres" y el problema real solo aparecería en el log.
     const inaccesibles = resultados.filter(r => r.inaccesible);
 
     // Día cerrado (nadie tiene horario ese día) ≠ día lleno: como recepcionista,
@@ -419,7 +350,7 @@ async function obtenerSlots({ empresa, servicios = [], fecha, duracionMinutos = 
     const todosSinHorario = resultados.length > 0 && resultados.every(r => r.sinHorario);
 
     const motivo = (slots.length === 0 && inaccesibles.length > 0)
-        ? `No pude leer el calendario de ${inaccesibles.map(r => r.trabajador.nombre || 'el profesional').join(', ')}.`
+        ? `No pude leer la agenda de ${inaccesibles.map(r => r.trabajador.nombre || 'el profesional').join(', ')}.`
         : (slots.length === 0 && todosSinHorario)
             ? 'Ese día no atendemos.'
             : null;
@@ -428,19 +359,12 @@ async function obtenerSlots({ empresa, servicios = [], fecha, duracionMinutos = 
 }
 
 /**
- * Última verificación antes de escribir en Google Calendar.
- * Vuelve a leer freebusy en ese instante exacto, porque entre que el bot
- * ofreció el slot y el cliente confirmó pueden haberse tomado citas ajenas.
- *
- * @returns {Promise<{libre:boolean, motivo:string|null}>}
- */
-/**
  * Confirma que un slot sigue libre en el momento de usarlo.
  *
  * Se usa tanto al agendar como al mover una cita, y por eso acepta
- * `ignorarIntervalo`: al mover, el evento de la cita que se está moviendo
+ * `ignorarIntervalo`: al mover, la cita que se está moviendo
  * ocupa el rango viejo y aparecería como conflicto consigo mismo. Solo se
- * descarta el bloque que *contiene* el rango viejo (o sea, el propio evento);
+ * descarta el bloque que *contiene* el rango viejo (o sea, la propia cita);
  * un tercero que haya metido algo dentro de ese rango sigue contando como
  * conflicto.
  *
@@ -470,8 +394,7 @@ async function confirmarSlot({ empresa, trabajador, fecha, hora, duracionMinutos
         ocupadoDeTrabajador(
             trabajador,
             new Date(inicioMs).toISOString(),
-            new Date(finMs).toISOString(),
-            zona
+            new Date(finMs).toISOString()
         ),
         obtenerBloqueos(trabajador.id, fecha)
     ]);
@@ -479,14 +402,14 @@ async function confirmarSlot({ empresa, trabajador, fecha, hora, duracionMinutos
     if (ocupado.inaccesible) {
         return {
             libre: false,
-            motivo: CALENDAR_ON ? 'no pude verificar el calendario' : 'no pude verificar la agenda'
+            motivo: 'no pude verificar la agenda'
         };
     }
 
     const bloqueados = intervalosDeBloqueo(bloqueos, fecha, zona);
 
-    // Tolerancia de 1 minuto: el evento se guardó con la misma zona, pero
-    // el redondeo de la zona horaria puede moverlo unos segundos.
+    // Tolerancia de 1 minuto: la cita se guardó con la misma zona, pero
+    // el redondeo de la zona horaria puede moverla unos segundos.
     const TOLERANCIA_MS = 60 * 1000;
     let relevantes = ocupado.bloques;
     if (ignorarIntervalo) {

@@ -2,7 +2,7 @@
 // Supabase falso, en memoria, para los tests.
 //
 // Implementa solo la parte del query builder que usa el código
-// (select/eq/in/gte/ilike/order/limit/insert/update/maybeSingle).
+// (select/eq/in/gte/lt/ilike/order/limit/insert/update/maybeSingle).
 // Se instala en require.cache ANTES de cargar los módulos de la app, así
 // `createClient()` devuelve este objeto y ningún test toca la base real.
 // ============================================================
@@ -38,6 +38,7 @@ class Consulta {
     eq(col, val) { this.filtros.push(f => f[col] === val); return this; }
     in(col, vals) { this.filtros.push(f => vals.includes(f[col])); return this; }
     gte(col, val) { this.filtros.push(f => f[col] >= val); return this; }
+    lt(col, val) { this.filtros.push(f => f[col] < val); return this; }
     ilike(col, patron) {
         const re = new RegExp('^' + patron.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$', 'i');
         this.filtros.push(f => re.test(String(f[col] ?? '')));

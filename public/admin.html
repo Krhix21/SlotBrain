@@ -84,9 +84,6 @@
         .toast-success { background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.3); color: #86efac; }
         .toast-error   { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: #fca5a5; }
 
-        /* ── Worker calendar link strip ── */
-        .link-strip { background: rgba(245,158,11,0.05); border: 1px solid rgba(245,158,11,0.18); border-radius: 10px; }
-
         /* ── Pulse dot ── */
         .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
         .dot-green { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,0.7); }
@@ -519,7 +516,7 @@
                 <div class="sec-head" style="display:flex; align-items:center; justify-content:space-between; margin-bottom:2rem;">
                     <div>
                         <h2 style="font-size:1.6rem; font-weight:800; color:#fff; margin:0 0 4px;">Profesionales</h2>
-                        <p style="color:#4b5563; font-size:0.875rem; margin:0;">Cada uno atiende con su propio Google Calendar</p>
+                        <p style="color:#4b5563; font-size:0.875rem; margin:0;">Cada uno con su horario y su agenda en SlotBrain</p>
                     </div>
                     <button onclick="abrirModalTrabajador()" class="btn-gold" style="padding:0.6rem 1.25rem; border-radius:10px; border:none; cursor:pointer; font-size:0.8rem; display:flex; align-items:center; gap:6px;">
                         <i class="fas fa-user-plus"></i> Agregar profesional
@@ -2111,7 +2108,6 @@ function renderTrabajadores() {
     }
 
     el.innerHTML = trabajadoresCache.map(t => {
-        const calConectado = !!t.correo;
         const empresaNombre = empresasCache.find(e => e.id === t.empresa_id)?.nombre || null;
 
         return `
@@ -2132,10 +2128,6 @@ function renderTrabajadores() {
             </div>
 
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:1rem;">
-                <span class="${calConectado ? 'badge-green' : 'badge-red'}" style="display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:99px; font-size:0.72rem; font-weight:500;">
-                    <span class="dot ${calConectado ? 'dot-green' : 'dot-red'}"></span>
-                    ${calConectado ? 'Google Calendar activo' : 'Calendar no conectado'}
-                </span>
                 ${t.correo ? `<span style="display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:99px; font-size:0.72rem; background:rgba(255,255,255,0.04); color:#9ca3af;"><i class="fas fa-envelope"></i>${escHtml(t.correo)}</span>` : ''}
                 ${t.telefono ? `<span style="display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:99px; font-size:0.72rem; background:rgba(255,255,255,0.04); color:#9ca3af;"><i class="fas fa-phone"></i>${escHtml(t.telefono)}</span>` : ''}
                 <span style="display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:99px; font-size:0.72rem; background:rgba(255,255,255,0.04); color:#9ca3af;"><i class="fas fa-clock"></i>Turnos de ${t.slot_minutos || 30} min</span>
@@ -2149,13 +2141,6 @@ function renderTrabajadores() {
                 <button onclick="abrirModalBloqueo('${t.id}', '${escJs(t.nombre || 'Profesional')}')" style="background:rgba(255,255,255,0.04); border:1px solid #2a2a35; color:#9ca3af; padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.74rem;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#9ca3af'">
                     <i class="fas fa-calendar-xmark" style="margin-right:5px;"></i>Ausencia
                 </button>
-                ${calConectado ? `
-                <button onclick="desconectarCalendar('${t.id}', '${escJs(t.nombre || 'este profesional')}')" style="background:rgba(239,68,68,0.07); border:1px solid rgba(239,68,68,0.2); color:#f87171; padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.74rem;" onmouseover="this.style.background='rgba(239,68,68,0.15)'" onmouseout="this.style.background='rgba(239,68,68,0.07)'">
-                    <i class="fas fa-unlink" style="margin-right:5px;"></i>Desconectar
-                </button>` : `
-                <button onclick="copiarEnlaceCalendar('${t.id}')" style="background:var(--brand-soft); border:1px solid var(--brand-line); color:var(--brand); padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.74rem; font-weight:600;" onmouseover="this.style.background='var(--brand-glow)'" onmouseout="this.style.background='var(--brand-soft)'">
-                    <i class="fas fa-link" style="margin-right:5px;"></i>Copiar enlace de calendar
-                </button>`}
             </div>
         </div>`;
     }).join('');
@@ -2235,35 +2220,6 @@ document.getElementById('formTrabajador').addEventListener('submit', async (e) =
         }
     } catch (err) { if (err.message !== 'unauthorized') showToast('Error de conexión', 'error'); }
 });
-
-// El enlace firmado lo genera el servidor: el panel nunca inventa el token.
-async function copiarEnlaceCalendar(trabajadorId) {
-    try {
-        const res = await apiFetch('GET', `/api/admin/trabajadores/${trabajadorId}/calendar-link`);
-        if (!res.ok) {
-            const err = await res.json();
-            showToast(err.error || 'No se pudo generar el enlace', 'error');
-            return;
-        }
-        const data = await res.json();
-        navigator.clipboard.writeText(data.url)
-            .then(() => showToast('Enlace copiado al portapapeles 📋'))
-            .catch(() => prompt('Copia este enlace manualmente:', data.url));
-    } catch (e) { if (e.message !== 'unauthorized') showToast('Error de conexión', 'error'); }
-}
-
-async function desconectarCalendar(id, nombre) {
-    if (!confirm(`¿Seguro que quieres desconectar Google Calendar de ${nombre}?`)) return;
-    try {
-        const res = await apiFetch('DELETE', `/api/admin/trabajadores/${id}/calendar`);
-        if (res.ok) {
-            showToast('Calendar desconectado');
-            await cargarTrabajadores();
-        } else {
-            showToast('Error al desconectar', 'error');
-        }
-    } catch (e) { if (e.message !== 'unauthorized') showToast('Error de conexión', 'error'); }
-}
 
 // ─────────────────────────────────────────────
 // SERVICIOS POR PROFESIONAL

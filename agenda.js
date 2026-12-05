@@ -1,16 +1,15 @@
 // ============================================================
-// Integración con Google Calendar.
+// Agenda propia: las citas viven en la tabla `citas` de Supabase.
 //
-// Cada cita pertenece a un TRABAJADOR, y cada trabajador tiene su propio
-// Google Calendar enlazado por OAuth. Por eso todas las funciones
-// reciben `trabajador` en lugar de un número de bot.
+// Cada cita pertenece a un TRABAJADOR. La disponibilidad sale del horario
+// configurado menos las citas vigentes y los bloqueos del panel (ver
+// disponibilidad.js). No hay calendario externo.
 //
 // Las fechas se manejan con la zona horaria IANA de la empresa
 // (ver tiempo.js), no con offsets fijos.
 // ============================================================
 
 const { createClient } = require('@supabase/supabase-js');
-const { crearCalendar } = require('./googleAuth');
 const { confirmarSlot } = require('./disponibilidad');
 const {
     ZONA_POR_DEFECTO,
@@ -39,25 +38,8 @@ function validacion(fecha, hora) {
     return null;
 }
 
-/** ¿Tiene este trabajador un calendario usable? */
-async function trabajadorEstaConectado(trabajadorId) {
-    const { data, error } = await supabase
-        .from('trabajadores')
-        .select('id, nombre, correo, empresa_id')
-        .eq('id', trabajadorId)
-        .eq('activo', true)
-        .maybeSingle();
-
-    if (error) {
-        console.error('Error consultando trabajador:', error.message);
-        return null;
-    }
-    if (!data || !data.correo) return null;
-    return data;
-}
-
 /**
- * Crea la cita en el Google Calendar del trabajador y la registra en `citas`.
+ * Registra la cita en `citas`.
  * SIEMPRE re-verifica disponibilidad en el instante: entre que el bot
  * ofreció el slot y el cliente confirmó, alguien más pudo tomarlo.
  *
@@ -68,18 +50,6 @@ async function agendarCita({ empresa, trabajador, servicio, fecha, hora, telefon
     if (problema) return { exitoso: false, mensaje: problema };
 
     hora = normalizarHora(hora);
-
-    // Modo sin calendario (GOOGLE_CALENDAR_ON=false): no se exige refresh_token
-    // y la cita se registra solo en la base. Con calendario activado, el
-    // bloque de abajo se comporta igual que siempre.
-    const calendarOn = String(process.env.GOOGLE_CALENDAR_ON || '').trim().toLowerCase() === 'true';
-
-    if (calendarOn && !trabajador?.refresh_token) {
-        return {
-            exitoso: false,
-            mensaje: `${nombreDeTrabajador(trabajador, empresa)} todavía no tiene un Google Calendar conectado.`
-        };
-    }
 
     const zona = zonaDe(empresa);
     const duracionMinutos = servicio?.duracion_minutos || 60;
@@ -95,50 +65,6 @@ async function agendarCita({ empresa, trabajador, servicio, fecha, hora, telefon
     }
 
     const inicio = zonedToUtc(fecha, hora, zona);
-    const fin = new Date(inicio.getTime() + duracionMinutos * 60 * 1000);
-
-    const resumen = `${servicio?.nombre || 'Cita'} - ${nombreCliente || telefonoCliente}`;
-    const descripcion = [
-        `Cita reservada por el bot de WhatsApp de ${empresa?.nombre || 'nuestro negocio'}.`,
-        `Cliente: ${nombreCliente || 'sin nombre'} (${telefonoCliente}).`
-    ].join('\n');
-
-    let eventoId = null;
-
-    if (calendarOn) {
-        try {
-            const calendar = crearCalendar(trabajador.refresh_token);
-
-            const { data: evento } = await calendar.events.insert({
-                calendarId: 'primary',
-                resource: {
-                    summary: resumen,
-                    description: descripcion,
-                    location: empresa?.direccion || undefined,
-                    start: { dateTime: inicio.toISOString(), timeZone: zona },
-                    end: { dateTime: fin.toISOString(), timeZone: zona },
-                    reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 60 }] }
-                }
-            });
-
-            eventoId = evento?.id;
-            console.log(`✅ Cita creada en el calendario de ${nombreDeTrabajador(trabajador, empresa)}: ${eventoId}`);
-        } catch (error) {
-            console.error('❌ Error creando el evento en Google Calendar:', error.message);
-
-            if (error.code === 401 || error.code === 403 || error.code === 400) {
-                return {
-                    exitoso: false,
-                    mensaje: `La conexión con el calendario de ${nombreDeTrabajador(trabajador, empresa)} expiró o fue revocada. Hay que volver a enlazarla desde el panel.`
-                };
-            }
-            return { exitoso: false, mensaje: 'Hubo un problema técnico al escribir en la agenda.' };
-        }
-    }
-
-    // El evento ya existe: si falla el INSERT en Supabase lo registramos igual
-    // (perder la trazabilidad en la base sería peor que un registro huérfano).
-    let citaId = null;
 
     const { data: cita, error: errorCita } = await supabase
         .from('citas')
@@ -154,7 +80,6 @@ async function agendarCita({ empresa, trabajador, servicio, fecha, hora, telefon
             hora,
             duracion_minutos: duracionMinutos,
             inicio_utc: inicio.toISOString(),
-            evento_google_id: eventoId,
             estado: 'confirmada',
             canal: 'whatsapp'
         })
@@ -162,9 +87,8 @@ async function agendarCita({ empresa, trabajador, servicio, fecha, hora, telefon
         .single();
 
     if (errorCita) {
-        console.error('⚠️  Evento creado en Google pero la cita no se guardó en Supabase:', errorCita.message);
-    } else {
-        citaId = cita?.id;
+        console.error('❌ La cita no se guardó en Supabase:', errorCita.message);
+        return { exitoso: false, mensaje: 'Hubo un problema técnico al guardar la cita.' };
     }
 
     // Lista de espera: el hueco que se acaba de ocupar deja de estar en oferta.
@@ -184,14 +108,14 @@ async function agendarCita({ empresa, trabajador, servicio, fecha, hora, telefon
     return {
         exitoso: true,
         mensaje: `Cita confirmada para el ${fecha} a las ${hora}.`,
-        cita: cita || { id: citaId, fecha, hora }
+        cita
     };
 }
 
 /**
  * Busca la cita vigente de un cliente en una fecha y hora concretas.
- * Se consulta la tabla `citas`, no el summary del evento: buscar por
- * nombre en el calendario rompía con dos clientes homónimos.
+ * Se busca por teléfono/BSUID, no por nombre: dos clientes homónimos
+ * no se confunden.
  */
 async function buscarCita({ empresa, telefonoCliente, fecha, hora, bsuid = null }) {
     let consulta = supabase
@@ -239,40 +163,13 @@ async function citaVigente({ empresa, telefonoCliente, bsuid = null }) {
     return (data && data[0]) || null;
 }
 
-async function borrarEventoGoogle(trabajador, eventoGoogleId) {
-    // Sin evento asociado no hay nada que borrar: la cancelación en la base
-    // es válida igual (citas guardadas sin calendario o registro huérfano).
-    if (!eventoGoogleId) return true;
-    if (!trabajador?.refresh_token) return false;
-
-    try {
-        const calendar = crearCalendar(trabajador.refresh_token);
-        await calendar.events.delete({ calendarId: 'primary', eventId: eventoGoogleId });
-        return true;
-    } catch (error) {
-        // 404/410: el evento ya no está, que es justo lo que queríamos.
-        if (error.code === 404 || error.code === 410) return true;
-        console.error('❌ Error borrando el evento de Google:', error.message);
-        return false;
-    }
-}
-
 /**
- * Cancela una cita: borra el evento y marca el registro.
+ * Cancela una cita: la marca como cancelada en `citas`.
  * @returns {Promise<{exitoso:boolean, mensaje:string, cita?:object}>}
  */
 async function cancelarCita({ empresa, trabajador, cita, canceladoPor = 'cliente', motivo = null }) {
     if (!cita) {
         return { exitoso: false, mensaje: 'No encontré ninguna cita tuya para cancelar.' };
-    }
-
-    const borrado = await borrarEventoGoogle(trabajador, cita.evento_google_id);
-
-    if (!borrado) {
-        return {
-            exitoso: false,
-            mensaje: 'No pude borrar la cita del calendario. Inténtalo de nuevo en un momento.'
-        };
     }
 
     const { error } = await supabase
@@ -285,7 +182,8 @@ async function cancelarCita({ empresa, trabajador, cita, canceladoPor = 'cliente
         .eq('id', cita.id);
 
     if (error) {
-        console.error('⚠️  Evento borrado de Google pero la cita no se actualizó:', error.message);
+        console.error('❌ No se pudo cancelar la cita en Supabase:', error.message);
+        return { exitoso: false, mensaje: 'No pude cancelar la cita. Inténtalo de nuevo en un momento.' };
     }
 
     console.log(`🗑️  Cita cancelada: ${cita.fecha} ${cita.hora} (${nombreDeTrabajador(trabajador, empresa)})`);
@@ -334,15 +232,12 @@ async function modificarCita({ empresa, trabajador, cita, nuevaFecha, nuevaHora 
     const duracionMinutos = cita.duracion_minutos || 60;
 
     const inicioNuevo = zonedToUtc(nuevaFecha, nuevaHora, zona);
-    const finNuevo = new Date(inicioNuevo.getTime() + duracionMinutos * 60 * 1000);
     const inicioViejo = zonedToUtc(cita.fecha, cita.hora, zona);
     const finViejo = new Date(inicioViejo.getTime() + duracionMinutos * 60 * 1000);
 
     // Mismas comprobaciones que al agendar (¿ya pasó? ¿dentro del horario?
-    // ¿libre en Google? ¿bloqueado?), pero ignorando el evento de esta misma
-    // cita, que ocupa el rango viejo. Antes aquí solo se miraba el
-    // freebusy: se podía mover una cita a un domingo o a una hora ya pasada
-    // porque el calendario estaba libre.
+    // ¿choca con otra cita o un bloqueo?), ignorando el rango que ocupa
+    // esta misma cita.
     const comprobacion = await confirmarSlot({
         empresa,
         trabajador,
@@ -359,23 +254,6 @@ async function modificarCita({ empresa, trabajador, cita, nuevaFecha, nuevaHora 
         };
     }
 
-    if (cita.evento_google_id && trabajador?.refresh_token) {
-        try {
-            const calendar = crearCalendar(trabajador.refresh_token);
-            await calendar.events.patch({
-                calendarId: 'primary',
-                eventId: cita.evento_google_id,
-                resource: {
-                    start: { dateTime: inicioNuevo.toISOString(), timeZone: zona },
-                    end: { dateTime: finNuevo.toISOString(), timeZone: zona }
-                }
-            });
-        } catch (error) {
-            console.error('❌ Error moviendo el evento en Google Calendar:', error.message);
-            return { exitoso: false, mensaje: 'No pude mover la cita en el calendario. Inténtalo de nuevo.' };
-        }
-    }
-
     const { data: actualizada, error } = await supabase
         .from('citas')
         .update({
@@ -388,7 +266,8 @@ async function modificarCita({ empresa, trabajador, cita, nuevaFecha, nuevaHora 
         .single();
 
     if (error) {
-        console.error('⚠️  Evento movido en Google pero la cita no se actualizó:', error.message);
+        console.error('❌ No se pudo mover la cita en Supabase:', error.message);
+        return { exitoso: false, mensaje: 'No pude mover la cita. Inténtalo de nuevo.' };
     }
 
     console.log(`↪️  Cita movida: ${cita.fecha} ${cita.hora} → ${nuevaFecha} ${nuevaHora}`);
@@ -420,6 +299,5 @@ module.exports = {
     modificarCita,
     buscarCita,
     citaVigente,
-    trabajadorEstaConectado,
     ESTADOS_VIGENTES
 };

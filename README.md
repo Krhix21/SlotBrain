@@ -5,7 +5,7 @@ Agenda, mueve, cancela y recuerda citas hablando con los clientes, y además
 ayuda al dueño y a su equipo a operar el día desde el mismo número.
 
 Multi-empresa y multi-profesional desde un solo despliegue · Meta WhatsApp
-Cloud API · cualquier LLM (configurable en `llm.js`) · Supabase · Google Calendar opcional.
+Cloud API · cualquier LLM (configurable en `llm.js`) · Supabase · agenda propia (sin calendario externo).
 
 ---
 
@@ -63,7 +63,7 @@ Cliente / Dueño ─┤  texto o nota de voz                            │
             lista de espera                rellenar_hueco
                      └──────────────┬───────────────┘
                                     ▼
-         disponibilidad.js · calendar.js · Supabase · Google Calendar (opcional)
+         disponibilidad.js · agenda.js · Supabase (agenda propia)
 ```
 
 El **número de WhatsApp identifica a la empresa**, no al profesional: un
@@ -74,9 +74,8 @@ varias empresas.
 
 1. El cliente pide un servicio y una fecha.
 2. El modelo llama a `ver_slots`, que combina el horario del profesional (o el
-   de la empresa), la duración del servicio, las citas existentes, los
-   `bloqueos` y, si está activo, el `freebusy` de Google Calendar de cada
-   profesional.
+   de la empresa), la duración del servicio, las citas existentes y los
+   `bloqueos`. Todo vive en Supabase: no hay calendario externo.
 3. El bot ofrece horas reales y guarda la propuesta (caduca en 30 min).
 4. Con el "sí" del cliente **se vuelve a verificar la disponibilidad** antes de
    escribir la cita: otra persona pudo tomar esa hora entre tanto.
@@ -84,8 +83,7 @@ varias empresas.
 ## Inicio rápido
 
 **Requisitos:** Node 18+ (probado en 22), un proyecto de Supabase y una clave
-de un proveedor de LLM. Para producción, además una app de Meta con WhatsApp y,
-opcionalmente, Google Cloud con la API de Calendar.
+de un proveedor de LLM. Para producción, además una app de Meta con WhatsApp.
 
 ```bash
 npm install
@@ -102,9 +100,6 @@ Panel: `http://localhost:3000/admin.html` · Salud: `/health`
    y su `phone_number_id` de Meta.
 3. **Profesionales:** crea al menos uno.
 4. **Servicios:** crea los servicios con precio y duración.
-5. *(Opcional)* Con `GOOGLE_CALENDAR_ON=true`, copia el enlace de Calendar de
-   cada profesional para que autorice su cuenta de Google. El enlace va firmado
-   y caduca en 24 h.
 
 ### Usuarios del panel
 
@@ -142,11 +137,7 @@ funciona igual de bien.
 | `META_PHONE_NUMBER_ID` / `META_WHATSAPP_TOKEN` | Número principal y su token |
 | `META_TOKENS_JSON` | `{"<phone_number_id>": "<token>"}` para varios números |
 | `APP_ENCRYPTION_KEY` | Cifra (AES-256-GCM) los tokens de Meta guardados por número |
-| `GOOGLE_CALENDAR_ON` | `true` sincroniza con Google Calendar; `false` usa solo horarios y base |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REDIRECT_URI` | OAuth de Google (la URI termina en `/auth/google/callback`) |
-| `SECRETO_ENLACE` | Firma los enlaces de vinculación de Calendar |
 | `MODAL_VOICE_URL` | Endpoint de la voz clonada. Vacío = responde los audios por texto |
-| `PUBLIC_URL` | URL pública del servicio, sin barra final |
 | `PORT` | Puerto del servidor (3000 por defecto) |
 | `ADMIN_USER` / `ADMIN_PASSWORD` | Solo para crear el superadmin inicial |
 
@@ -202,8 +193,8 @@ npm run eval:conversacion-dueno             # conversación completa del dueño,
 npm run eval:conversacion-cliente -- --sin-juez   # conversaciones completas de clientes
 ```
 
-Las de conversación usan solo la empresa de PRUEBA, teléfonos falsos y
-`GOOGLE_CALENDAR_ON=false`, y borran sus datos al terminar.
+Las de conversación usan solo la empresa de PRUEBA y teléfonos falsos, y
+borran sus datos al terminar.
 
 ## Seguridad
 
@@ -212,10 +203,7 @@ Las de conversación usan solo la empresa de PRUEBA, teléfonos falsos y
 - Panel con login por usuario y rol; toda la API filtrada por empresa (salvo
   superadmin). Límite de 5 intentos fallidos → bloqueo de 15 minutos.
 - Los `PUT` del panel aceptan solo campos de una lista blanca.
-- Tokens de Meta cifrados y nunca expuestos por la API; el `refresh_token` de
-  Google solo se escribe desde el callback de OAuth.
-- Enlaces de Calendar firmados con HMAC, atados al profesional y con
-  caducidad de 24 h.
+- Tokens de Meta cifrados y nunca expuestos por la API.
 - Modo dueño: confirmación para acciones masivas, permisos por rol y registro
   en `auditoria_agente`.
 
@@ -230,13 +218,12 @@ Las de conversación usan solo la empresa de PRUEBA, teléfonos falsos y
 | `agenteDueno.js` | Modo dueño/staff/profesional |
 | `llm.js` | Modelo compartido entre el bot y los evals |
 | `estilo.js` · `memoria.js` | Estilo por negocio · memoria de clientes |
-| `disponibilidad.js` · `calendar.js` | Cálculo de turnos · alta, baja y cambio de citas |
+| `disponibilidad.js` · `agenda.js` | Cálculo de turnos · alta, baja y cambio de citas |
 | `listaEspera.js` · `ofertas.js` | Lista de espera y ofertas de turnos liberados |
 | `sinConfirmar.js` | Citas sin confirmar: aviso al profesional y liberación del turno |
 | `notificaciones.js` | Recordatorios, resumen matutino, avisos al dueño |
 | `voz.js` · `modal/` | Transcripción y voz clonada |
-| `conversaciones.js` · `botState.js` | Estado de cada conversación |
-| `auth.js` · `googleAuth.js` | OAuth de Google |
+| `conversaciones.js` | Estado de cada conversación |
 | `tiempo.js` | Zonas horarias y fechas |
 | `admin.js` · `public/` | API y páginas del panel, landing y legales |
 | `evals/` | Pruebas unitarias, eval del modelo y conversaciones end-to-end |

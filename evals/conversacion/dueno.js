@@ -36,9 +36,6 @@ const path = require('path');
 const raiz = path.join(__dirname, '..', '..');
 require('dotenv').config({ path: path.join(raiz, '.env') });
 
-// Seguridad: sin Google Calendar en esta corrida (aunque el .env diga otra cosa).
-process.env.GOOGLE_CALENDAR_ON = 'false';
-
 const fs = require('fs');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
@@ -394,7 +391,7 @@ async function preparar() {
     const { data: emp, error } = await supabase.from('empresas').select('*').ilike('nombre', NOMBRE_EMPRESA).maybeSingle();
     if (error) throw new Error('No pude leer la empresa: ' + error.message);
     if (!emp) throw new Error(`No existe la empresa "${NOMBRE_EMPRESA}".`);
-    if (/xheros/i.test(emp.nombre)) throw new Error('Xheros tiene calendario real: no se usa para pruebas.');
+    if (/xheros/i.test(emp.nombre)) throw new Error('Xheros es un negocio real: no se usa para pruebas.');
     EMPRESA = emp;
 
     const codigo = String(emp.politicas?.codigo_pais || '57');
@@ -518,7 +515,7 @@ async function correrEscenario(esc, d) {
         d.manana = tiempo.sumarDias(d.hoy, 1);
 
         console.log(`\nEval conversación DUEÑO — empresa ${EMPRESA.nombre} — reloj ${d.hoy} ${tiempo.horaAhoraEnZona(zona)}`);
-        console.log('Sin Meta: el envío a WhatsApp está interceptado. GOOGLE_CALENDAR_ON=false.\n');
+        console.log('Sin Meta: el envío a WhatsApp está interceptado.\n');
 
         for (const esc of ESCENARIOS.filter(e => !SOLO || e.id.includes(SOLO))) {
             try {
