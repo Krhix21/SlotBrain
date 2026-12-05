@@ -127,3 +127,16 @@ test('cada proveedor usa su modelo', () => {
         assert.equal(llm.modeloDe('groq'), 'openai/gpt-oss-120b');
     }
 });
+
+test('gemini es una opción más del interruptor', () => {
+    const antes = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'g-test';
+    try {
+        assert.equal(llm.proveedorDe({ politicas: { llm_proveedor: 'gemini' } }), 'gemini');
+        assert.ok(llm.modeloDe('gemini').startsWith('gemini'));
+        const c = llm.clienteDe('gemini');
+        assert.equal(typeof c.chat.completions.create, 'function');
+    } finally {
+        process.env.GEMINI_API_KEY = antes ?? '';
+    }
+});

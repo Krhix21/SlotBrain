@@ -803,8 +803,8 @@ async function updateEmpresa(req, res) {
                 const v = updates.politicas.llm_proveedor;
                 if (!esSuperadmin(req)) {
                     delete updates.politicas.llm_proveedor;
-                } else if (v !== null && !['claude', 'groq'].includes(v)) {
-                    return fallo(res, 'Modelo de IA inválido (usa claude o groq)');
+                } else if (v !== null && !['claude', 'gemini', 'groq'].includes(v)) {
+                    return fallo(res, 'Modelo de IA inválido (usa claude, gemini o groq)');
                 }
             }
             const { data: actual } = await supabase
@@ -1979,7 +1979,7 @@ function setupAdminRoutes(app) {
         res.json({
             por_defecto: llm.PROVEEDOR,
             disponibles: llm.disponibles(),
-            modelos: { claude: llm.modeloDe('claude'), groq: llm.modeloDe('groq') }
+            modelos: { claude: llm.modeloDe('claude'), gemini: llm.modeloDe('gemini'), groq: llm.modeloDe('groq') }
         });
     });
     app.get('/api/admin/usuarios', requireAuth, getUsuarios);

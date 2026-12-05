@@ -127,9 +127,9 @@ evals no cambian si se cambia de proveedor (`LLM_PROVEEDOR=groq` vuelve a
 Groq). Las notas de voz se siguen transcribiendo con Groq Whisper, porque
 Claude no transcribe audio.
 
-**Interruptor Claude / Groq sin redesplegar:** en el panel, el superadmin abre
-**Empresas → editar → "Modelo de IA del agente"** y elige *Claude Haiku 5.5*,
-*Groq* o *Por defecto del servidor*. Se aplica desde el siguiente mensaje de
+**Interruptor Claude / Gemini / Groq sin redesplegar:** en el panel, el
+superadmin abre **Empresas → editar → "Modelo de IA del agente"** y elige
+*Claude Haiku 5.5*, *Gemini Flash*, *Groq* o *Por defecto del servidor*. Se aplica desde el siguiente mensaje de
 esa empresa. Si el proveedor elegido no tiene clave en el servidor, el agente
 usa el de por defecto (no se cae).
 
@@ -141,6 +141,8 @@ usa el de por defecto (no se cae).
 | `LLM_PROVEEDOR` | *(opcional)* `claude` o `groq`. Por defecto `claude` si hay `ANTHROPIC_API_KEY` |
 | `LLM_MODELO` | *(opcional)* Por defecto `claude-haiku-5-5` |
 | `LLM_ESFUERZO` | *(opcional, Claude)* `low` / `medium` / `high`. Por defecto `low` |
+| `GEMINI_API_KEY` | *(opcional)* Gemini como modelo del agente (nivel gratis con límites) |
+| `LLM_MODELO_GEMINI` | *(opcional)* Por defecto `gemini-3-flash-preview` |
 | `GROQ_API_KEY` | Transcripción de notas de voz (Whisper) |
 | `SUPABASE_URL` / `SUPABASE_KEY` | Base de datos |
 | `META_VERIFY_TOKEN` | Lo eliges tú; debe coincidir con el de Meta |

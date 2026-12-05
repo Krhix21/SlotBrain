@@ -10,8 +10,12 @@
 // modelo nuevo rinde igual.
 //
 // Variables de entorno:
-//   LLM_PROVEEDOR   'claude' | 'groq': el proveedor POR DEFECTO. Si se omite:
-//                   claude si hay ANTHROPIC_API_KEY; si no, groq.
+//   LLM_PROVEEDOR   'claude' | 'gemini' | 'groq': el proveedor POR DEFECTO.
+//                   Si se omite: claude si hay ANTHROPIC_API_KEY, si no gemini
+//                   si hay GEMINI_API_KEY, si no groq.
+//   GEMINI_API_KEY  clave de Gemini (aistudio.google.com). Se usa por su API
+//                   compatible con OpenAI.
+//   LLM_MODELO_GEMINI  modelo de Gemini (default gemini-3-flash-preview).
 //
 // Interruptor por empresa (sin redesplegar): el superadmin elige en el panel
 // (Empresas → Modelo de IA) y se guarda en empresas.politicas.llm_proveedor.
@@ -27,20 +31,28 @@
 // ============================================================
 
 const PROVEEDOR = (process.env.LLM_PROVEEDOR
-    || (process.env.ANTHROPIC_API_KEY ? 'claude' : 'groq')).trim().toLowerCase();
+    || (process.env.ANTHROPIC_API_KEY ? 'claude' : process.env.GEMINI_API_KEY ? 'gemini' : 'groq')).trim().toLowerCase();
 
-const MODELO = process.env.LLM_MODELO
-    || (PROVEEDOR === 'claude' ? 'claude-haiku-5-5' : 'openai/gpt-oss-120b');
+const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/';
+
+const MODELOS_POR_DEFECTO = {
+    claude: 'claude-haiku-5-5',
+    gemini: process.env.LLM_MODELO_GEMINI || 'gemini-3-flash-preview',
+    groq: 'openai/gpt-oss-120b'
+};
+
+const MODELO = process.env.LLM_MODELO || MODELOS_POR_DEFECTO[PROVEEDOR] || MODELOS_POR_DEFECTO.groq;
 
 const ESFUERZO = (process.env.LLM_ESFUERZO || 'low').trim().toLowerCase();
 
-const PROVEEDORES = ['claude', 'groq'];
+const PROVEEDORES = ['claude', 'gemini', 'groq'];
+
+const VARIABLE_CLAVE = { claude: 'ANTHROPIC_API_KEY', gemini: 'GEMINI_API_KEY', groq: 'GROQ_API_KEY' };
 
 function apiKeyDe(proveedor = PROVEEDOR) {
-    const clave = proveedor === 'claude'
-        ? (process.env.ANTHROPIC_API_KEY || (PROVEEDOR === 'claude' ? process.env.LLM_API_KEY : ''))
-        : (process.env.GROQ_API_KEY || (PROVEEDOR === 'groq' ? process.env.LLM_API_KEY : ''));
-    return (clave || '').trim();
+    const propia = process.env[VARIABLE_CLAVE[proveedor]];
+    const generica = proveedor === PROVEEDOR ? process.env.LLM_API_KEY : '';
+    return (propia || generica || '').trim();
 }
 
 function apiKeyLLM() {
@@ -50,7 +62,7 @@ function apiKeyLLM() {
 /** Modelo de cada proveedor. LLM_MODELO solo aplica al proveedor por defecto. */
 function modeloDe(proveedor = PROVEEDOR) {
     if (process.env.LLM_MODELO && proveedor === PROVEEDOR) return process.env.LLM_MODELO;
-    return proveedor === 'claude' ? 'claude-haiku-5-5' : 'openai/gpt-oss-120b';
+    return MODELOS_POR_DEFECTO[proveedor] || MODELOS_POR_DEFECTO.groq;
 }
 
 /** Proveedores con clave configurada en este servidor. */
@@ -180,6 +192,12 @@ function crearClienteClaude(opciones = {}) {
 /** Cliente de chat. `opciones` se pasa al SDK (ej. maxRetries). */
 function crearClienteLLM(opciones = {}, proveedor = PROVEEDOR) {
     if (proveedor === 'claude') return crearClienteClaude(opciones);
+    if (proveedor === 'gemini') {
+        // API de Gemini compatible con OpenAI: misma forma de petición y respuesta.
+        const OpenAISdk = require('openai');
+        const OpenAI = OpenAISdk.default || OpenAISdk.OpenAI || OpenAISdk;
+        return new OpenAI({ apiKey: apiKeyDe('gemini'), baseURL: GEMINI_BASE_URL, ...opciones });
+    }
     const Groq = require('groq-sdk');
     return new Groq({ apiKey: apiKeyDe('groq'), ...opciones });
 }
