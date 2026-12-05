@@ -9,7 +9,7 @@
 //   - una confirmación vieja (más de 10 min) ya no ejecuta nada,
 //   - cada cambio queda en auditoria_agente.
 //
-// Correr: npm test
+// Correr: npm test  (corre todo evals/unitarios)
 // ============================================================
 
 const { test, beforeEach } = require('node:test');
@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
 
 const { instalarSupabaseFalso } = require('./fakeSupabase');
 const falso = instalarSupabaseFalso();
-const agente = require('../agenteDueno');
+const agente = require('../../agenteDueno');
 
 const EMPRESA = { id: 'emp-1', nombre: 'Barbería Demo', zona_horaria: 'America/Bogota' };
 const OTRA_EMPRESA = 'emp-2';

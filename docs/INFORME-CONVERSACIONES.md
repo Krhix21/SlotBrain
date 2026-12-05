@@ -33,7 +33,7 @@ Medias muestra limpia: logró 7.9 · correcto 7.6 · breve 8.9 · humano 8.5.
 ### Qué falta para cerrar evidencia
 
 1. Esperar reset del TPD de Groq (o subir tier).
-2. Re-correr: `node scripts/test-conversacion.js --set validacion --corridas 3 --nichos --sin-juez --reporte`
+2. Re-correr: `node evals/conversacion/cliente.js --set validacion --corridas 3 --nichos --sin-juez --reporte`
 3. Con la nueva regla, cualquier “problemas técnicos” cuenta como fallo.
 
 ## Respuestas a mirar primero

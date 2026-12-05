@@ -212,6 +212,7 @@ Europa con el horario de verano mal puesto.
 | `agenteDueno.js` | Tools de operación diaria del dueño |
 | `notificaciones.js` | Recordatorios, digest matutino, avisos al dueño |
 | `scripts/crear-usuario.js` | Crear usuarios del panel (`npm run crear-usuario`) |
+| `evals/` | Todas las pruebas: unitarias, eval del modelo y conversaciones end-to-end sin Meta (ver `evals/README.md`) |
 | `docs/` | CODEBASE.md, ROADMAP-MULTITENANT.md, REVISION-PLAN-AGENTE-DUENO.md |
 | `botState.js` | Estado mínimo de la sesión |
 

@@ -1,7 +1,7 @@
 /**
  * Prueba end-to-end del límite de intentos: 5 logins fallidos contra
  * el servidor local y el 6.º debe responder 429.
- * Uso: node scripts/test-login-e2e.js <puerto>
+ * Uso: node evals/servidor/login-e2e.js <puerto>
  */
 // El servidor local escucha en IPv6 (::), así que apuntamos a [::1].
 const BASE = `http://[::1]:${process.argv[2] || 3999}`;

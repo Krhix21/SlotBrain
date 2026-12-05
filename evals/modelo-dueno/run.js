@@ -8,10 +8,10 @@
 // la base: solo califica la decisión del modelo.
 //
 // Uso:
-//   npm run eval:dueno                    # cada caso 1 vez
-//   npm run eval:dueno -- --repetir 3     # 3 veces: mide consistencia
-//   npm run eval:dueno -- --solo viernes  # casos cuyo id contenga "viernes"
-//   LLM_MODELO=llama-3.3-70b-versatile npm run eval:dueno   # comparar modelos
+//   npm run eval:modelo-dueno                    # cada caso 1 vez
+//   npm run eval:modelo-dueno -- --repetir 3     # 3 veces: mide consistencia
+//   npm run eval:modelo-dueno -- --solo viernes  # casos cuyo id contenga "viernes"
+//   LLM_MODELO=llama-3.3-70b-versatile npm run eval:modelo-dueno   # comparar modelos
 //
 // Resultado: tabla en consola + JSON en evals/resultados/ para comparar
 // corridas (antes/después de cambiar el prompt, las tools o el modelo).

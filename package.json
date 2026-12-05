@@ -6,8 +6,11 @@
   "scripts": {
     "start": "node server.js",
     "crear-usuario": "node scripts/crear-usuario.js",
-    "test": "node --test test/*.test.js",
-    "eval:dueno": "node evals/dueno/run.js"
+    "test": "node --test evals/unitarios/*.test.js",
+    "eval:modelo-dueno": "node evals/modelo-dueno/run.js",
+    "eval:conversacion-cliente": "node evals/conversacion/cliente.js",
+    "eval:conversacion-dueno": "node evals/conversacion/dueno.js",
+    "eval:login-e2e": "node evals/servidor/login-e2e.js"
   },
   "engines": {
     "node": ">=18"
