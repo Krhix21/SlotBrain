@@ -484,15 +484,28 @@
                     <svg id="sidebarLogoDefault" aria-hidden="true" style="width:22px; height:21px;"><use href="#sbLogoInk"/></svg>
                     <img id="sidebarLogoImg" src="" alt="" style="display:none; width:100%; height:100%; object-fit:cover;">
                 </div>
-                <div style="min-width:0;">
+                <div style="min-width:0; flex:1;">
                     <div id="sidebarBrandName" style="font-weight:700; font-size:0.9rem; color:#fff; letter-spacing:-0.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">slot<span style="color:var(--brand);">brain</span></div>
                     <div id="sidebarRol" style="font-size:0.68rem; color:#4b5563;">Panel</div>
+                </div>
+                <div style="display:flex; gap:4px; flex-shrink:0;">
+                    <button onclick="iniciarTour()" class="btn-tema" title="Ver recorrido guiado">
+                        <i class="fas fa-circle-question"></i>
+                    </button>
+                    <button onclick="alternarTema()" class="btn-tema" title="Cambiar tema claro/oscuro">
+                        <i data-icono-tema class="fas fa-sun"></i>
+                    </button>
                 </div>
             </div>
         </div>
 
         <!-- Nav -->
         <nav style="flex:1; padding:1rem 0.75rem; display:flex; flex-direction:column; gap:2px;">
+            <button id="nav-inicio" onclick="showSection('inicio')" class="nav-item"
+                style="width:100%; text-align:left; display:flex; align-items:center; gap:10px; padding:0.7rem 1rem; border-radius:10px; border:none; cursor:pointer; font-size:0.8rem; font-weight:500; color:#6b7280; border-left:3px solid transparent;">
+                <i class="fas fa-house" style="width:16px; text-align:center;"></i>
+                Inicio
+            </button>
             <button id="nav-empresas" onclick="showSection('empresas')" class="nav-item active"
                 style="width:100%; text-align:left; display:flex; align-items:center; gap:10px; padding:0.7rem 1rem; border-radius:10px; border:none; cursor:pointer; font-size:0.8rem; font-weight:500; border-left:3px solid transparent;">
                 <i class="fas fa-building" style="width:16px; text-align:center;"></i>
@@ -539,14 +552,6 @@
                     </div>
                     <span id="sidebarUser" style="font-size:0.8rem; font-weight:500; color:#d1d5db;">Admin</span>
                 </div>
-                <button onclick="iniciarTour()" title="Ver recorrido guiado"
-                    style="background:none; border:none; cursor:pointer; color:#4b5563; font-size:0.85rem; padding:6px; border-radius:6px; transition:color 0.15s;"
-                    onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#4b5563'">
-                    <i class="fas fa-circle-question"></i>
-                </button>
-                <button onclick="alternarTema()" class="btn-tema" title="Cambiar tema claro/oscuro">
-                    <i data-icono-tema class="fas fa-sun"></i>
-                </button>
                 <button onclick="doLogout()" title="Cerrar sesión"
                     style="background:none; border:none; cursor:pointer; color:#4b5563; font-size:0.85rem; padding:6px; border-radius:6px; transition:color 0.15s;"
                     onmouseover="this.style.color='#ef4444'" onmouseout="this.style.color='#4b5563'">
@@ -559,6 +564,33 @@
 
     <!-- ─── MAIN CONTENT ─── -->
     <main style="margin-left:256px; flex:1; min-height:100vh; overflow-y:auto; background:#0a0a0b;">
+
+        <!-- ══ INICIO ══ -->
+        <section id="secInicio" class="fade-in" style="display:none; padding:2.5rem;">
+            <div style="max-width:900px; margin:0 auto;">
+                <div style="margin-bottom:2rem;">
+                    <h2 style="font-size:1.6rem; font-weight:800; color:#fff; margin:0 0 4px;">Hola, <span id="inicioNombre">…</span> 👋</h2>
+                    <p style="color:#4b5563; font-size:0.875rem; margin:0;">Tu centro de control para agendar citas por WhatsApp</p>
+                </div>
+
+                <!-- Puesta en marcha (empresa) o resumen (superadmin) -->
+                <div id="inicioChecklist"></div>
+
+                <!-- Citas de hoy -->
+                <div id="inicioHoy" style="margin-bottom:1.25rem;"></div>
+
+                <!-- Tour guiado -->
+                <div class="card" style="padding:1.25rem 1.5rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+                    <div style="min-width:0;">
+                        <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0 0 4px;"><i class="fas fa-circle-question" style="color:var(--brand); margin-right:6px;"></i>¿Primera vez aquí?</h3>
+                        <p style="font-size:0.78rem; color:#6b7280; margin:0;">Haz el recorrido guiado: 2 minutos para conocer todo lo que ofrece el panel. Puedes repetirlo cuando quieras.</p>
+                    </div>
+                    <button onclick="iniciarTour()" class="btn-gold" style="padding:0.6rem 1.25rem; border-radius:10px; border:none; cursor:pointer; font-size:0.8rem; display:flex; align-items:center; gap:6px;">
+                        <i class="fas fa-route"></i> Ver recorrido guiado
+                    </button>
+                </div>
+            </div>
+        </section>
 
         <!-- ══ EMPRESAS ══ -->
         <section id="secEmpresas" class="fade-in" style="padding:2.5rem;">
@@ -1417,8 +1449,10 @@ function mostrarDashboard() {
     document.getElementById('sidebarUser').textContent = localStorage.getItem('adminUser') || 'Admin';
     aplicarRol();
     aplicarMarcaReal();
-    // Un usuario de empresa entra directo a sus números; el superadmin ve la plataforma.
-    showSection(esSuperadminUI() ? 'empresas' : 'numeros');
+    // Ambos roles aterrizan en Inicio: orientación antes que cualquier
+    // configuración suelta (el recorrido guiado arranca encima la
+    // primera vez).
+    showSection('inicio');
     // Recorrido guiado la primera vez (se puede repetir desde el botón ? del menú).
     try { if (!localStorage.getItem('adminTourVisto')) setTimeout(iniciarTour, 900); } catch {}
 }
@@ -1515,6 +1549,7 @@ async function apiFetch(method, path, body = null) {
 
 /** Título que muestra la topbar móvil según la sección activa. */
 const TITULOS_SECCION = {
+    inicio: 'Inicio',
     empresas: 'Empresas', miempresa: 'Mi Empresa', numeros: 'Números',
     plantillas: 'Plantillas', trabajadores: 'Profesionales',
     servicios: 'Servicios', citas: 'Citas'
@@ -1555,7 +1590,7 @@ function showSection(sec) {
     cerrarSidebar(); // en móvil, elegir sección cierra el drawer
 
     // Nav items
-    ['empresas','miempresa','numeros','plantillas','trabajadores','servicios','citas'].forEach(s => {
+    ['inicio','empresas','miempresa','numeros','plantillas','trabajadores','servicios','citas'].forEach(s => {
         const el = document.getElementById(`nav-${s}`);
         if (!el) return;
         el.classList.remove('active');
@@ -1566,11 +1601,12 @@ function showSection(sec) {
     active.style.color = 'var(--brand-text)';
 
     // Sections
-    ['Empresas','MiEmpresa','Numeros','Plantillas','Trabajadores','Servicios','Citas'].forEach(s => {
+    ['Inicio','Empresas','MiEmpresa','Numeros','Plantillas','Trabajadores','Servicios','Citas'].forEach(s => {
         const el = document.getElementById(`sec${s}`);
         if (el) el.style.display = 'none';
     });
     const secMap = {
+        inicio: 'secInicio',
         empresas: 'secEmpresas',
         miempresa: 'secMiEmpresa',
         numeros: 'secNumeros',
@@ -1586,13 +1622,167 @@ function showSection(sec) {
     if (t) t.textContent = TITULOS_SECCION[sec] || 'Panel';
 
     // Load
-    if (sec === 'empresas') cargarEmpresas();
+    if (sec === 'inicio') cargarInicio();
+    else if (sec === 'empresas') cargarEmpresas();
     else if (sec === 'miempresa') cargarMiEmpresa();
     else if (sec === 'numeros') cargarEmpresas().then(poblarSelectorEmpresaNumeros);
     else if (sec === 'plantillas') cargarEmpresas().then(poblarSelectorEmpresaPlantillas);
     else if (sec === 'trabajadores') cargarEmpresas().then(cargarTrabajadores);
     else if (sec === 'servicios') poblarSelectorEmpresaServicios();
     else if (sec === 'citas') cargarEmpresas().then(poblarSelectorEmpresaCitas);
+}
+
+// ─────────────────────────────────────────────
+// INICIO (home)
+// Pantalla de arranque para ambos roles: orientación y estado real de
+// la configuración, no métricas complejas (eso vive en Citas).
+// ─────────────────────────────────────────────
+async function asegurarEmpresas() {
+    if (!empresasCache.length) {
+        try {
+            const res = await apiFetch('GET', '/api/admin/empresas');
+            empresasCache = await res.json();
+        } catch (e) { if (e.message !== 'unauthorized') console.error(e); }
+    }
+    return empresasCache;
+}
+
+function cargarInicio() {
+    const bruto = (localStorage.getItem('adminUser') || 'Admin').split('@')[0];
+    const elNombre = document.getElementById('inicioNombre');
+    if (elNombre) elNombre.textContent = bruto.charAt(0).toUpperCase() + bruto.slice(1);
+    cargarInicioChecklist();
+    cargarInicioHoy();
+}
+
+async function cargarInicioChecklist() {
+    const cont = document.getElementById('inicioChecklist');
+    if (!cont) return;
+    cont.innerHTML = '<div class="card" style="padding:2rem; text-align:center; color:#374151; margin-bottom:1.25rem;"><i class="fas fa-spinner fa-spin"></i></div>';
+
+    // Superadmin: resumen de plataforma + atajos (sin checklist, su flujo
+    // de configuración vive en la sección Empresas).
+    if (esSuperadminUI()) {
+        const empresas = await asegurarEmpresas();
+        cont.innerHTML = `
+        <div class="card" style="padding:1.5rem 1.75rem; margin-bottom:1.25rem;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+                <div style="min-width:0;">
+                    <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0 0 4px;"><i class="fas fa-chart-simple" style="color:var(--brand); margin-right:6px;"></i>Tu plataforma</h3>
+                    <p style="font-size:0.78rem; color:#6b7280; margin:0;">${empresas.length} empresa${empresas.length === 1 ? '' : 's'} usando el agente</p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button onclick="showSection('citas')" style="padding:0.6rem 1rem; border-radius:10px; border:1px solid #2a2a35; background:none; color:#9ca3af; cursor:pointer; font-size:0.78rem;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#9ca3af'"><i class="fas fa-calendar-check" style="margin-right:6px;"></i>Ver citas</button>
+                    <button onclick="abrirModalEmpresa()" class="btn-gold" style="padding:0.6rem 1rem; border-radius:10px; border:none; cursor:pointer; font-size:0.78rem;"><i class="fas fa-plus" style="margin-right:6px;"></i>Nueva empresa</button>
+                </div>
+            </div>
+        </div>`;
+        return;
+    }
+
+    // Usuario de empresa: checklist con el estado real de su configuración.
+    const empresaId = empresaIdActual();
+    if (!empresaId) {
+        cont.innerHTML = `
+        <div class="card" style="padding:1.5rem 1.75rem; margin-bottom:1.25rem;">
+            <p style="font-size:0.8rem; color:#9ca3af; margin:0;">Tu usuario aún no está ligado a ninguna empresa. Habla con el administrador de la plataforma.</p>
+        </div>`;
+        return;
+    }
+
+    const [numeros, servicios, trabajadores] = await Promise.all([
+        apiFetch('GET', `/api/admin/numeros/${empresaId}`).then(r => r.ok ? r.json() : []).catch(() => []),
+        apiFetch('GET', `/api/admin/servicios/empresa/${empresaId}`).then(r => r.ok ? r.json() : []).catch(() => []),
+        apiFetch('GET', '/api/admin/trabajadores').then(r => r.ok ? r.json() : []).then(t => t.filter(x => x.empresa_id === empresaId)).catch(() => []),
+    ]);
+
+    const hecho = true, pendNumero = !numeros.some(n => n.activo),
+        pendServicios = servicios.length === 0, pendProfesionales = trabajadores.length === 0;
+    const total = 4, hechos = 1 + (pendNumero ? 0 : 1) + (pendServicios ? 0 : 1) + (pendProfesionales ? 0 : 1);
+
+    // Ítem del checklist: hecho = check verde estático; pendiente = botón
+    // que lleva directo a la sección correspondiente.
+    const item = (hecho2, titulo, seccion, icono) => hecho2
+        ? `<div style="display:flex; align-items:center; gap:10px; padding:0.7rem 0.9rem; border-radius:10px; background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.22);">
+                <i class="fas fa-circle-check" style="color:#86efac;"></i>
+                <span style="font-size:0.8rem; color:#d1d5db;">${titulo}</span>
+                <span style="margin-left:auto; font-size:0.66rem; color:#4b5563;">listo ✓</span>
+            </div>`
+        : `<button type="button" onclick="showSection('${seccion}')" style="display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:0.7rem 0.9rem; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid var(--brand-line); color:inherit; cursor:pointer;" onmouseover="this.style.borderColor='var(--brand)'" onmouseout="this.style.borderColor='var(--brand-line)'">
+                <i class="${icono}" style="color:var(--brand); width:18px; text-align:center;"></i>
+                <span style="font-size:0.8rem; color:#f0f0f0;">${titulo}</span>
+                <i class="fas fa-arrow-right" style="margin-left:auto; color:#6b7280; font-size:0.7rem;"></i>
+            </button>`;
+
+    if (hechos === total) {
+        cont.innerHTML = `
+        <div class="card" style="padding:1.5rem 1.75rem; margin-bottom:1.25rem; border:1px solid rgba(34,197,94,0.3); background:rgba(34,197,94,0.06);">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <i class="fas fa-circle-check" style="color:#86efac; font-size:1.3rem;"></i>
+                <div style="min-width:0;">
+                    <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0 0 2px;">¡Todo listo! Tu agente está activo ✓</h3>
+                    <p style="font-size:0.78rem; color:#9ca3af; margin:0;">Empresa, número, servicios y profesionales configurados. Las citas aparecen en el calendario.</p>
+                </div>
+                <button type="button" onclick="showSection('citas')" class="btn-gold" style="margin-left:auto; padding:0.55rem 1rem; border-radius:10px; border:none; cursor:pointer; font-size:0.78rem; flex-shrink:0;">Ver citas</button>
+            </div>
+        </div>`;
+        return;
+    }
+
+    cont.innerHTML = `
+    <div class="card" style="padding:1.5rem 1.75rem; margin-bottom:1.25rem;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:0.9rem;">
+            <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0;"><i class="fas fa-rocket" style="color:var(--brand); margin-right:6px;"></i>Puesta en marcha</h3>
+            <span class="badge-amber" style="padding:3px 10px; border-radius:99px; font-size:0.68rem;">${hechos} de ${total}</span>
+        </div>
+        <p style="font-size:0.76rem; color:#6b7280; margin:0 0 0.9rem;">Toca un pendiente para completarlo:</p>
+        <div style="display:flex; flex-direction:column; gap:0.5rem;">
+            ${item(hecho, 'Empresa configurada', 'miempresa', 'fas fa-store')}
+            ${item(!pendNumero, 'Número de WhatsApp conectado', 'numeros', 'fab fa-whatsapp')}
+            ${item(!pendServicios, 'Servicios con precio y duración', 'servicios', 'fas fa-concierge-bell')}
+            ${item(!pendProfesionales, 'Profesionales con horario', 'trabajadores', 'fas fa-users')}
+        </div>
+    </div>`;
+}
+
+async function cargarInicioHoy() {
+    const cont = document.getElementById('inicioHoy');
+    if (!cont) return;
+    // El superadmin ve el resumen general arriba; su agenda por empresa
+    // vive en la sección Citas.
+    const empresaId = esSuperadminUI() ? null : empresaIdActual();
+    if (!empresaId) { cont.innerHTML = ''; return; }
+
+    const hoy = hoyISO();
+    const hasta = aISO(new Date(Date.now() + 7 * 86400000));
+    const citas = await apiFetch('GET', `/api/admin/citas/empresa/${empresaId}?fecha_desde=${hoy}&fecha_hasta=${hasta}`)
+        .then(r => r.ok ? r.json() : []).catch(() => []);
+
+    const deHoy = citas.filter(c => c.fecha === hoy).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
+    const proximas = citas.filter(c => c.fecha !== hoy).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).slice(0, 3);
+
+    const fila = c => {
+        const est = COLORES_ESTADO[c.estado] || COLORES_ESTADO.agendada;
+        return `<div style="display:flex; align-items:center; gap:10px; padding:0.55rem 0.75rem; border-radius:8px; background:rgba(255,255,255,0.03);">
+            <span style="font-family:monospace; color:var(--brand-text); font-size:0.78rem; flex-shrink:0;">${escHtml(c.hora)}</span>
+            <span style="font-size:0.8rem; color:#f0f0f0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(c.nombre_cliente || 'Sin nombre')}</span>
+            <span style="margin-left:auto; flex-shrink:0; padding:2px 8px; border-radius:99px; font-size:0.62rem; background:${est.bg}; border:1px solid ${est.bd}; color:${est.fg};">${escHtml(c.estado)}</span>
+        </div>`;
+    };
+
+    cont.innerHTML = `
+    <div class="card" style="padding:1.5rem 1.75rem;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:0.9rem;">
+            <h3 style="font-size:0.95rem; font-weight:700; color:#fff; margin:0;"><i class="fas fa-calendar-day" style="color:var(--brand); margin-right:6px;"></i>Hoy y próximas</h3>
+            <button type="button" onclick="showSection('citas')" style="padding:0.5rem 0.9rem; border-radius:10px; border:1px solid #2a2a35; background:none; color:#9ca3af; cursor:pointer; font-size:0.74rem;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#9ca3af'">Ver calendario</button>
+        </div>
+        ${deHoy.length
+            ? deHoy.map(fila).join('')
+            : '<p style="font-size:0.78rem; color:#6b7280; margin:0 0 0.5rem;">Hoy no tienes citas. 🎉</p>'}
+        ${proximas.length
+            ? `<p style="font-size:0.7rem; color:#4b5563; margin:0.9rem 0 0.4rem; letter-spacing:0.05em; text-transform:uppercase;">Próximas</p>` + proximas.map(fila).join('')
+            : ''}
+    </div>`;
 }
 
 // ─────────────────────────────────────────────
@@ -3954,7 +4144,14 @@ function pasosDelTour() {
     return [
         {
             titulo: '¡Bienvenido a SlotBrain! 👋',
-            texto: 'Este es el panel donde controlas tu agente de citas por WhatsApp. Te damos un recorrido de 2 minutos por lo esencial. Puedes repetirlo cuando quieras con el botón ? del menú.',
+            texto: 'Este es el panel donde controlas tu agente de citas por WhatsApp. Te damos un recorrido de 2 minutos por lo esencial. Puedes repetirlo cuando quieras con el botón ? de la esquina superior del menú.',
+        },
+        {
+            seccion: 'inicio', objetivo: '#inicioChecklist',
+            titulo: 'Tu pantalla de arranque',
+            texto: admin
+                ? 'Aquí ves el resumen de tu plataforma y los atajos rápidos. Cada sección del menú configura una parte del agente.'
+                : 'Esta tarjeta te muestra qué te falta por configurar: toca un ítem pendiente para ir directo a esa sección. Cuando esté todo listo, aquí verás también tus citas del día.',
         },
         admin ? {
             seccion: 'empresas', objetivo: '#listaEmpresas',
@@ -3997,7 +4194,7 @@ function pasosDelTour() {
         },
         {
             titulo: '¡Listo! 🎉',
-            texto: 'Ya conoces lo esencial. Configura en este orden: empresa → número → servicios → profesionales. Al terminar, pruébalo escribiéndole al número conectado desde WhatsApp. Si necesitas este tour otra vez, pulsa el botón ? del menú.',
+            texto: 'Ya conoces lo esencial. Configura en este orden: empresa → número → servicios → profesionales. Al terminar, pruébalo escribiéndole al número conectado desde WhatsApp. Si necesitas este tour otra vez, pulsa el botón ? de la esquina superior del menú o vuelve a Inicio.',
         },
     ];
 }
@@ -4066,6 +4263,9 @@ async function mostrarTourPaso() {
         </div>`;
 
     posicionarTourPaso();
+    // Contenido que llega async (checklist del home, calendario de
+    // citas...): recolocar el foco cuando ya esté renderizado.
+    setTimeout(posicionarTourPaso, 1500);
 }
 
 function posicionarTourPaso() {
