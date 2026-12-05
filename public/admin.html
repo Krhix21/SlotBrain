@@ -174,6 +174,10 @@
         .modal-box p, .modal-box code, .modal-box label, .modal-box span,
         .modal-box h3, .modal-box h4 { overflow-wrap: anywhere; min-width: 0; }
         .modal-box input, .modal-box textarea { max-width: 100%; min-width: 0; }
+        /* Los items de las rejillas internas pueden encoger por debajo de
+           su contenido: los input por defecto miden ~20ch y sin esta regla
+           disparan el mínimo de la pista 1fr y desbordan el modal. */
+        .modal-box [style*="grid-template-columns"] > * { min-width: 0; }
 
         /* ══ RESPONSIVE MÓVIL ══════════════════════════════════════════
            El panel usa estilos inline por todas partes (histórico del
@@ -3254,6 +3258,7 @@ async function cargarCitas() {
     if (!empresaId) {
         el.innerHTML = '';
         document.getElementById('calendarioCitas').innerHTML = '';
+        cerrarModalDiaCitas();
         return;
     }
 
@@ -3456,6 +3461,7 @@ function rangoCalendario({ anio, mes }) {
 
 function setVistaCitas(v) {
     vistaCitas = v;
+    cerrarModalDiaCitas();
     document.getElementById('btnVistaCalendario').classList.toggle('activo', v === 'calendario');
     document.getElementById('btnVistaLista').classList.toggle('activo', v === 'lista');
     document.getElementById('calendarioCitas').style.display = v === 'calendario' ? '' : 'none';
@@ -3474,6 +3480,7 @@ function moverMesCitas(delta) {
     const m = new Date(mesCalendario.anio, mesCalendario.mes + delta, 1);
     mesCalendario = { anio: m.getFullYear(), mes: m.getMonth() };
     diaSeleccionado = null;
+    cerrarModalDiaCitas();
     cargarCitas();
 }
 
@@ -3486,19 +3493,78 @@ function hoyCalendarioCitas() {
 
 function seleccionarDiaCitas(iso) {
     diaSeleccionado = iso;
-    renderVistaCitas(); // el día ya está en el cache del mes visible: sin refetch
+    renderCalendarioCitas(); // solo resalta el día; el día ya está en el cache: sin refetch
+    abrirModalDiaCitas(iso);
 }
 
 function renderVistaCitas() {
     if (vistaCitas === 'calendario') {
         renderCalendarioCitas();
-        renderCitas(
-            diaSeleccionado ? citasCache.filter(c => c.fecha === diaSeleccionado) : [],
-            diaSeleccionado ? 'No hay citas ese día.' : 'Selecciona un día del calendario para ver su detalle.'
-        );
+        // El detalle del día vive en su modal, no debajo del calendario.
+        document.getElementById('listaCitas').innerHTML = '';
+        refrescarModalDiaCitas();
     } else {
         renderCitas();
     }
+}
+
+// ═════════════════════════════════════════════
+// MODAL DE DETALLE DEL DÍA (vista calendario)
+// Al tocar un día se abre un modal con las citas de ese día. Se refresca
+// solo tras un cambio de estado, sin cerrarse.
+// ═════════════════════════════════════════════
+let modalDiaAbierto = null; // 'YYYY-MM-DD' del día mostrado, si el modal está abierto
+
+function fechaLegible(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function listaDelDiaHtml(iso) {
+    const delDia = citasCache.filter(c => c.fecha === iso);
+    if (delDia.length) return delDia.map(tarjetaCitaHtml).join('');
+    return `
+        <div style="text-align:center; padding:2.5rem 0; color:#374151;">
+            <i class="fas fa-calendar-day" style="font-size:2rem; margin-bottom:0.75rem; display:block; color:#1f2937;"></i>
+            <p>No hay citas ese día.</p>
+        </div>`;
+}
+
+function abrirModalDiaCitas(iso) {
+    modalDiaAbierto = iso;
+    document.getElementById('modalDiaCitas')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'modalDiaCitas';
+    overlay.className = 'modal-bg';
+    overlay.style.cssText = 'display:flex; position:fixed; inset:0; z-index:120; align-items:center; justify-content:center; padding:1rem;';
+    overlay.innerHTML = `
+    <div class="modal-box" style="width:100%; max-width:560px; max-height:85vh; overflow-y:auto; padding:1.75rem;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1.25rem;">
+            <h3 style="font-size:1.05rem; font-weight:700; color:#fff; margin:0; text-transform:capitalize; min-width:0;">${escHtml(fechaLegible(iso))}</h3>
+            <button type="button" onclick="cerrarModalDiaCitas()" style="background:none; border:none; cursor:pointer; color:#4b5563; font-size:1.1rem; flex-shrink:0;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#4b5563'"><i class="fas fa-times"></i></button>
+        </div>
+        <div id="cuerpoDiaCitas">${listaDelDiaHtml(iso)}</div>
+        <button type="button" onclick="cerrarModalDiaCitas()" style="width:100%; margin-top:1.25rem; padding:0.75rem; border-radius:10px; border:1px solid #2a2a35; background:none; color:#9ca3af; font-size:0.875rem; cursor:pointer;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#9ca3af'">Cerrar</button>
+    </div>`;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) cerrarModalDiaCitas(); });
+    modernizarSelects(overlay);
+}
+
+/** Si el modal del día está abierto, refleja el cache actualizado
+    (p. ej. tras cambiar el estado de una cita desde el propio modal). */
+function refrescarModalDiaCitas() {
+    if (!modalDiaAbierto) return;
+    const overlay = document.getElementById('modalDiaCitas');
+    if (!overlay) { modalDiaAbierto = null; return; }
+    const cuerpo = overlay.querySelector('#cuerpoDiaCitas');
+    if (cuerpo) cuerpo.innerHTML = listaDelDiaHtml(modalDiaAbierto);
+    modernizarSelects(overlay);
+}
+
+function cerrarModalDiaCitas() {
+    modalDiaAbierto = null;
+    document.getElementById('modalDiaCitas')?.remove();
 }
 
 // Estado inicial: calendario. Aplica visibilidad de filtros y del
@@ -3582,47 +3648,51 @@ function renderCitas(lista = citasCache, vacio = 'No hay citas en este rango de 
         return;
     }
 
-    el.innerHTML = lista.map(c => {
-        const estilo = COLORES_ESTADO[c.estado] || COLORES_ESTADO.agendada;
-        const profesional = c.trabajadores?.nombre;
-
-        // Recordatorios del scheduler: si hubo intentos fallidos, la
-        // cita lleva un badge visible con el motivo del último fallo.
-        const fallidos = Object.entries(c.notificaciones || {})
-            .filter(([, v]) => v && v.estado === 'fallido');
-
-        return `
-        <div class="card fade-in" style="margin-bottom:0.75rem; padding:1.1rem 1.25rem;">
-            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:1rem;">
-                <div style="min-width:0; flex:1;">
-                    <div style="display:flex; align-items:center; gap:8px; margin-bottom:5px; flex-wrap:wrap;">
-                        <h4 style="font-size:0.9rem; font-weight:700; color:#fff; margin:0;">${escHtml(c.nombre_cliente || 'Sin nombre')}</h4>
-                        <span style="padding:2px 8px; border-radius:99px; font-size:0.68rem; background:${estilo.bg}; border:1px solid ${estilo.bd}; color:${estilo.fg};">${escHtml(c.estado)}</span>
-                        ${fallidos.map(([clave, v]) => `
-                            <span class="badge-red" title="${escHtml(v.motivo || '')}" style="padding:2px 8px; border-radius:99px; font-size:0.68rem; cursor:help;">
-                                <i class="fas fa-triangle-exclamation"></i> recordatorio ${escHtml(clave)} fallido
-                            </span>`).join('')}
-                    </div>
-                    <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:0.76rem; color:#6b7280;">
-                        <span><i class="fas fa-calendar" style="margin-right:4px;"></i>${escHtml(c.fecha)}</span>
-                        <span><i class="fas fa-clock" style="margin-right:4px;"></i>${escHtml(c.hora)} · ${c.duracion_minutos || 60} min</span>
-                        <span><i class="fas fa-cut" style="margin-right:4px;"></i>${escHtml(c.nombre_servicio || '—')}</span>
-                        ${profesional ? `<span><i class="fas fa-user" style="margin-right:4px;"></i>${escHtml(profesional)}</span>` : ''}
-                        ${c.telefono_cliente ? `<span><i class="fab fa-whatsapp" style="margin-right:4px;"></i>${escHtml(c.telefono_cliente)}</span>` : ''}
-                    </div>
-                    ${c.estado === 'cancelada' && c.cancelado_por
-                        ? `<p style="font-size:0.72rem; color:#4b5563; margin:6px 0 0;">Cancelada por: ${escHtml(c.cancelado_por)}${c.motivo_cancelacion ? ` — ${escHtml(c.motivo_cancelacion)}` : ''}</p>`
-                        : ''}
-                </div>
-                <select onchange="cambiarEstadoCita('${c.id}', this.value)" style="background:#16161c; border:1px solid #2a2a35; color:#9ca3af; padding:6px 8px; border-radius:8px; font-size:0.74rem; cursor:pointer; flex-shrink:0;">
-                    ${['agendada','confirmada','completada','cancelada','no_asistio'].map(s =>
-                        `<option value="${s}" ${s === c.estado ? 'selected' : ''}>${s}</option>`).join('')}
-                </select>
-            </div>
-        </div>`;
-    }).join('');
+    el.innerHTML = lista.map(tarjetaCitaHtml).join('');
     // Los selects de estado se recrean con cada render: envolverlos de nuevo.
     modernizarSelects(el);
+}
+
+/** Tarjeta individual de cita. La usan la vista de lista y el modal
+    de detalle del día del calendario. */
+function tarjetaCitaHtml(c) {
+    const estilo = COLORES_ESTADO[c.estado] || COLORES_ESTADO.agendada;
+    const profesional = c.trabajadores?.nombre;
+
+    // Recordatorios del scheduler: si hubo intentos fallidos, la
+    // cita lleva un badge visible con el motivo del último fallo.
+    const fallidos = Object.entries(c.notificaciones || {})
+        .filter(([, v]) => v && v.estado === 'fallido');
+
+    return `
+    <div class="card fade-in" style="margin-bottom:0.75rem; padding:1.1rem 1.25rem;">
+        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:1rem;">
+            <div style="min-width:0; flex:1;">
+                <div style="display:flex; align-items:center; gap:8px; margin-bottom:5px; flex-wrap:wrap;">
+                    <h4 style="font-size:0.9rem; font-weight:700; color:#fff; margin:0;">${escHtml(c.nombre_cliente || 'Sin nombre')}</h4>
+                    <span style="padding:2px 8px; border-radius:99px; font-size:0.68rem; background:${estilo.bg}; border:1px solid ${estilo.bd}; color:${estilo.fg};">${escHtml(c.estado)}</span>
+                    ${fallidos.map(([clave, v]) => `
+                        <span class="badge-red" title="${escHtml(v.motivo || '')}" style="padding:2px 8px; border-radius:99px; font-size:0.68rem; cursor:help;">
+                            <i class="fas fa-triangle-exclamation"></i> recordatorio ${escHtml(clave)} fallido
+                        </span>`).join('')}
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:0.76rem; color:#6b7280;">
+                    <span><i class="fas fa-calendar" style="margin-right:4px;"></i>${escHtml(c.fecha)}</span>
+                    <span><i class="fas fa-clock" style="margin-right:4px;"></i>${escHtml(c.hora)} · ${c.duracion_minutos || 60} min</span>
+                    <span><i class="fas fa-cut" style="margin-right:4px;"></i>${escHtml(c.nombre_servicio || '—')}</span>
+                    ${profesional ? `<span><i class="fas fa-user" style="margin-right:4px;"></i>${escHtml(profesional)}</span>` : ''}
+                    ${c.telefono_cliente ? `<span><i class="fab fa-whatsapp" style="margin-right:4px;"></i>${escHtml(c.telefono_cliente)}</span>` : ''}
+                </div>
+                ${c.estado === 'cancelada' && c.cancelado_por
+                    ? `<p style="font-size:0.72rem; color:#4b5563; margin:6px 0 0;">Cancelada por: ${escHtml(c.cancelado_por)}${c.motivo_cancelacion ? ` — ${escHtml(c.motivo_cancelacion)}` : ''}</p>`
+                    : ''}
+            </div>
+            <select onchange="cambiarEstadoCita('${c.id}', this.value)" style="background:#16161c; border:1px solid #2a2a35; color:#9ca3af; padding:6px 8px; border-radius:8px; font-size:0.74rem; cursor:pointer; flex-shrink:0;">
+                ${['agendada','confirmada','completada','cancelada','no_asistio'].map(s =>
+                    `<option value="${s}" ${s === c.estado ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+        </div>
+    </div>`;
 }
 
 async function cambiarEstadoCita(id, estado) {
@@ -3673,10 +3743,12 @@ document.querySelectorAll('.modal-bg').forEach(m => {
     m.addEventListener('click', (e) => { if (e.target === m) { if (m.id === 'modalEmpresa') cerrarModalEmpresa(); else cerrarModal(m.id); } });
 });
 
-// Escape key closes modals (y primero, el popup del select moderno)
+// Escape key closes modals (y primero, el popup del select moderno
+// y el modal de detalle del día)
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         if (document.querySelector('.sel-moderno.abierto')) { cerrarListasSelects(); return; }
+        if (document.getElementById('modalDiaCitas')) { cerrarModalDiaCitas(); return; }
         if (sidebarAbierto()) { cerrarSidebar(); return; }
         ['modalEmpresa','modalNumero','modalPlantilla','modalTrabajador','modalServiciosTrab','modalBloqueo','modalServicio'].forEach(cerrarModal);
     }
