@@ -591,7 +591,12 @@ async function ejecutarRellenarHueco({ empresa, rol, args }) {
 function leerPendingOwner(conv) {
     const p = conv.pendingOwnerAction;
     if (!p) return null;
-    if (Date.now() - (p.creadoEn || 0) > TTL_OWNER_ACTION_MS) {
+    // Algunas acciones (ej. liberar una cita sin confirmar) valen hasta una
+    // hora concreta (expiraEn); el resto, 10 minutos.
+    const vencida = p.expiraEn
+        ? Date.now() > Number(p.expiraEn)
+        : Date.now() - (p.creadoEn || 0) > TTL_OWNER_ACTION_MS;
+    if (vencida) {
         conv.pendingOwnerAction = null;
         return null;
     }
@@ -632,7 +637,31 @@ async function confirmarPendingOwner({ empresa, rol, conv }) {
         return { exitoso: true, mensaje: `Bloqueo confirmado: ${p.resumen}.` };
     }
 
+    if (p.tipo === 'liberar_cita_sin_confirmar') {
+        return require('./sinConfirmar').liberar({ empresa, rol, citaId: p.citaId });
+    }
+    if (p.tipo === 'sin_confirmar_resuelta') {
+        return {
+            exitoso: false,
+            mensaje: 'Esa cita ya la resolvió otra persona del equipo, así que no la cambio. ' +
+                'Si de todas formas quieres cancelarla, pídemelo con el nombre del cliente.'
+        };
+    }
+
     return { exitoso: false, mensaje: 'No reconocí la acción pendiente.' };
+}
+
+/** Respuesta NO a una acción pendiente. */
+async function rechazarPendingOwner({ conv, rol = null, empresa = null }) {
+    const p = leerPendingOwner(conv);
+    conv.pendingOwnerAction = null;
+    if (p?.tipo === 'liberar_cita_sin_confirmar') {
+        return require('./sinConfirmar').mantener({ citaId: p.citaId, rol, empresa });
+    }
+    if (p?.tipo === 'sin_confirmar_resuelta') {
+        return { exitoso: true, mensaje: 'Ok, queda como ya se decidió.' };
+    }
+    return { exitoso: true, mensaje: 'Ok, no hago ese cambio.' };
 }
 
 async function procesarToolDueno({ nombre, args, empresa, rol, conv }) {
@@ -710,5 +739,6 @@ module.exports = {
     construirPromptDueno,
     leerPendingOwner,
     confirmarPendingOwner,
+    rechazarPendingOwner,
     registrarAuditoria
 };
