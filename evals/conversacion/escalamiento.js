@@ -47,7 +47,8 @@ const sufijo = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
 const telDe = n => '5799' + String(n).padStart(2, '0') + sufijo;
 
 const avisoA = tel => avisos.filter(a => a.tipo === 'escalamiento' && a.texto.includes(`+${tel}`));
-const respondio = r => r.length > 0 && r.every(t => t.trim().length > 0);
+// "Tengo problemas técnicos" = el modelo falló (ej. 429): no cuenta como respuesta.
+const respondio = r => r.length > 0 && r.every(t => t.trim().length > 0 && !/problemas t[eé]cnicos/i.test(t));
 
 const CASOS = [
     {

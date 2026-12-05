@@ -797,6 +797,16 @@ async function updateEmpresa(req, res) {
 
         // Fusionar politicas para no borrar claves internas (ej. ultimo_digest_fecha).
         if (updates.politicas && typeof updates.politicas === 'object') {
+            // Interruptor del modelo de IA (cambia el costo): solo superadmin,
+            // y solo 'claude', 'groq' o null (= por defecto del servidor).
+            if ('llm_proveedor' in updates.politicas) {
+                const v = updates.politicas.llm_proveedor;
+                if (!esSuperadmin(req)) {
+                    delete updates.politicas.llm_proveedor;
+                } else if (v !== null && !['claude', 'gemini', 'groq'].includes(v)) {
+                    return fallo(res, 'Modelo de IA inválido (usa claude, gemini o groq)');
+                }
+            }
             const { data: actual } = await supabase
                 .from('empresas')
                 .select('politicas')
@@ -1964,6 +1974,16 @@ function setupAdminRoutes(app) {
     app.get('/api/admin/validate', requireAuth, validateSession);
 
     // Usuarios del panel (propietario gestiona su gente; superadmin a todos)
+    app.get('/api/admin/llm', requireAuth, (req, res) => {
+        const llm = require('./llm');
+        res.json({
+            por_defecto: llm.PROVEEDOR,
+            disponibles: llm.disponibles(),
+            modelos: { claude: llm.modeloDe('claude'), gemini: llm.modeloDe('gemini'), groq: llm.modeloDe('groq') },
+            respaldo: llm.respaldoPara(llm.PROVEEDOR),
+            en_respaldo: llm.estadoRespaldo()
+        });
+    });
     app.get('/api/admin/usuarios', requireAuth, getUsuarios);
     app.post('/api/admin/usuarios', requireAuth, createUsuario);
     app.put('/api/admin/usuarios/:id', requireAuth, updateUsuario);

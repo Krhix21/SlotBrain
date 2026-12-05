@@ -695,6 +695,16 @@
                         <label class="lbl">Digest matutino (HH:MM local)</label>
                         <input id="empDigestHora" type="text" value="08:00" placeholder="08:00" class="field input-glow" style="width:100%; padding:0.65rem 0.85rem; border-radius:10px; font-size:0.8rem;">
                     </div>
+                    <div id="bloqueLlm" style="display:none;">
+                        <label class="lbl">Modelo de IA del agente (solo superadmin)</label>
+                        <select id="empLlm" class="field input-glow" style="width:100%; padding:0.65rem 0.85rem; border-radius:10px; font-size:0.8rem; cursor:pointer;">
+                            <option value="">Por defecto del servidor</option>
+                            <option value="claude">Claude Haiku 5.5 (recomendado)</option>
+                            <option value="gemini">Gemini Flash (nivel gratis con límites)</option>
+                            <option value="groq">Groq · gpt-oss-120b</option>
+                        </select>
+                        <p id="empLlmNota" style="font-size:0.68rem; color:#4b5563; margin-top:4px;">Se aplica al siguiente mensaje, sin redesplegar.</p>
+                    </div>
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-top:1rem;">
                     <div>
@@ -1149,6 +1159,37 @@ function mostrarLogin() {
 /** Rol del usuario en sesión ('superadmin' | 'propietario' | 'staff'). */
 function rolActual() {
     return localStorage.getItem('adminRol') || 'superadmin';
+}
+
+/** Muestra el interruptor de modelo (solo superadmin) y marca los que no tienen clave. */
+async function prepararSelectorLlm(valor) {
+    const bloque = document.getElementById('bloqueLlm');
+    const sel = document.getElementById('empLlm');
+    if (!bloque || !sel) return;
+    bloque.style.display = esSuperadminUI() ? '' : 'none';
+    sel.value = valor || '';
+    if (!esSuperadminUI()) return;
+    try {
+        const res = await apiFetch('GET', '/api/admin/llm');
+        if (!res.ok) return;
+        const info = await res.json();
+        const nota = document.getElementById('empLlmNota');
+        if (nota) {
+            const pausa = (info.en_respaldo || [])[0];
+            nota.textContent = pausa
+                ? `⚠️ ${pausa.proveedor} sin saldo o con la clave inválida: está respondiendo ${pausa.respaldo} hasta las ${new Date(pausa.hasta).toLocaleTimeString()}.`
+                : `Se aplica al siguiente mensaje, sin redesplegar.${info.respaldo ? ` Si el modelo falla, responde ${info.respaldo}.` : ''}`;
+        }
+        for (const opt of sel.options) {
+            if (!opt.value) {
+                opt.textContent = `Por defecto del servidor (${info.por_defecto})`;
+                continue;
+            }
+            const conClave = (info.disponibles || []).includes(opt.value);
+            opt.disabled = !conClave && opt.value !== valor;
+            opt.textContent = opt.textContent.replace(/ \(sin clave en el servidor\)$/, '') + (conClave ? '' : ' (sin clave en el servidor)');
+        }
+    } catch (_) { /* el selector funciona igual sin esta info */ }
 }
 
 function esSuperadminUI() {
@@ -1918,6 +1959,7 @@ function abrirModalEmpresa() {
     document.getElementById('empCliHoras').value = 2;
     document.getElementById('empCodigoPais').value = '57';
     document.getElementById('empDigestHora').value = '08:00';
+    prepararSelectorLlm('');
     document.getElementById('empLogoPreview').style.display = 'none';
     document.getElementById('empLogoFile').value = '';
     // Solo el superadmin que crea la empresa nueva puede ligar a su propietario.
@@ -1949,6 +1991,7 @@ function editarEmpresa(id) {
     document.getElementById('empCliHoras').value = pol.recordatorio_cliente_horas ?? 2;
     document.getElementById('empCodigoPais').value = pol.codigo_pais || '57';
     document.getElementById('empDigestHora').value = pol.digest_hora || '08:00';
+    prepararSelectorLlm(pol.llm_proveedor || '');
     const t = emp.terminologia || {};
     document.getElementById('empTermServS').value = t.servicio_singular || '';
     document.getElementById('empTermServP').value = t.servicio_plural || '';
@@ -2005,6 +2048,11 @@ document.getElementById('formEmpresa').addEventListener('submit', async (e) => {
         codigo_pais: codigoPais,
         digest_hora: digestHora
     };
+    // Interruptor Claude / Groq: solo lo envía el superadmin (el servidor
+    // también lo exige). Vacío = por defecto del servidor.
+    if (esSuperadminUI()) {
+        data.politicas.llm_proveedor = document.getElementById('empLlm').value || null;
+    }
 
     // Solo al crear (superadmin): entregar el panel al propietario.
     const adminEmail = document.getElementById('empAdminEmail').value.trim();

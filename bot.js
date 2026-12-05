@@ -1,6 +1,6 @@
 require('dotenv').config();
 const { createClient } = require('@supabase/supabase-js');
-const { crearClienteLLM, apiKeyLLM } = require('./llm');
+const llm = require('./llm');
 
 const { enviarMensajeTexto, marcarComoLeido, esBsuid } = require('./whatsappCloud');
 const voz = require('./voz');
@@ -26,22 +26,21 @@ const {
 } = require('./tiempo');
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
-const groq = crearClienteLLM();
 
 // Una reserva pendiente ("¿te la agendo?") caduca a los 30 minutos.
 const TTL_PENDING_MS = 30 * 60 * 1000;
 
-const { MODELO } = require('./llm');
+// Proveedor y modelo por empresa: llm.proveedorDe(cfg.empresa) (interruptor del panel).
 
 function dormir(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-async function llamarGroq(params, { intentos = 4 } = {}) {
+async function llamarGroq(params, { intentos = 4, proveedor = llm.PROVEEDOR } = {}) {
     let ultimo = null;
     for (let i = 0; i < intentos; i++) {
         try {
-            return await groq.chat.completions.create(params);
+            return await llm.clienteDe(proveedor).chat.completions.create(params);
         } catch (e) {
             ultimo = e;
             const status = e?.status || e?.statusCode;
@@ -49,7 +48,7 @@ async function llamarGroq(params, { intentos = 4 } = {}) {
             if (!retriable || i === intentos - 1) throw e;
             const retryAfter = Number(e?.headers?.['retry-after'] || 0);
             const esperaMs = Math.max(retryAfter * 1000, Math.min(90_000, 2000 * (2 ** i)));
-            console.warn(`⚠️  Groq ${status}: reintento ${i + 1}/${intentos - 1} en ${Math.round(esperaMs / 1000)}s`);
+            console.warn(`⚠️  LLM ${status} (${proveedor}): reintento ${i + 1}/${intentos - 1} en ${Math.round(esperaMs / 1000)}s`);
             await dormir(esperaMs);
         }
     }
@@ -1290,6 +1289,8 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
         }
 
         const zona = cfg.empresa.zona_horaria || 'America/Bogota';
+        const proveedorLLM = llm.proveedorDe(cfg.empresa);
+        const modeloLLM = llm.modeloDe(proveedorLLM);
         const rol = await roles.resolverRol(empresaId, {
             telefono: tel,
             bsuid: uid,
@@ -1315,7 +1316,8 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
             }
 
             const response = await llamarGroq(
-                agenteDueno.construirPeticionDueno({ empresa: cfg.empresa, rol, zona, conv, modelo: MODELO })
+                agenteDueno.construirPeticionDueno({ empresa: cfg.empresa, rol, zona, conv, modelo: modeloLLM }),
+                { proveedor: proveedorLLM }
             );
 
             const salida = response.choices[0].message;
@@ -1355,7 +1357,7 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
 
         let nombreRecien = false;
         if (!conv.userName) {
-            const nombre = await extraerNombre(texto);
+            const nombre = await extraerNombre(texto, proveedorLLM);
             if (nombre) {
                 conv.userName = nombre;
                 nombreRecien = true;
@@ -1539,12 +1541,12 @@ async function procesarMensajeWhatsapp({ telefonoBot, phoneNumberId, telefonoCli
         ];
 
         const response = await llamarGroq({
-            model: MODELO,
+            model: modeloLLM,
             messages: mensajes,
             tools: TOOLS,
             tool_choice: 'auto',
             temperature: 0.5
-        });
+        }, { proveedor: proveedorLLM });
 
         const salida = response.choices[0].message;
         const toolCall = salida.tool_calls?.[0];
@@ -1608,10 +1610,10 @@ async function resolverEmpresaId(telefonoBot, phoneNumberId) {
     return bot ? bot.empresa_id : null;
 }
 
-async function extraerNombre(texto) {
+async function extraerNombre(texto, proveedor = llm.PROVEEDOR) {
     try {
         const response = await llamarGroq({
-            model: MODELO,
+            model: llm.modeloDe(proveedor),
             temperature: 0,
             messages: [
                 { role: 'system', content: 'Extrae SOLO el nombre propio de este mensaje. Si no hay un nombre propio claro, responde exactamente: null' },
@@ -1638,10 +1640,11 @@ async function iniciar() {
         console.error('❌ Faltan SUPABASE_URL o SUPABASE_KEY.');
         return;
     }
-    if (!apiKeyLLM()) {
-        console.error('❌ Falta LLM_API_KEY (clave del modelo de lenguaje).');
+    if (!llm.disponibles().length) {
+        console.error('❌ Falta la clave del modelo de lenguaje (ANTHROPIC_API_KEY o GROQ_API_KEY).');
         return;
     }
+    console.log(`🧠 Modelo por defecto: ${llm.PROVEEDOR} (${llm.modeloDe()}). Con clave: ${llm.disponibles().join(', ')}.`);
 
     const { data: numerosActivos, error } = await supabase
         .from('numeros_bot')
