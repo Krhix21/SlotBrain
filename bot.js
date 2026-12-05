@@ -48,7 +48,7 @@ async function llamarGroq(params, { intentos = 4, proveedor = llm.PROVEEDOR } = 
             if (!retriable || i === intentos - 1) throw e;
             const retryAfter = Number(e?.headers?.['retry-after'] || 0);
             const esperaMs = Math.max(retryAfter * 1000, Math.min(90_000, 2000 * (2 ** i)));
-            console.warn(`⚠️  Groq ${status}: reintento ${i + 1}/${intentos - 1} en ${Math.round(esperaMs / 1000)}s`);
+            console.warn(`⚠️  LLM ${status} (${proveedor}): reintento ${i + 1}/${intentos - 1} en ${Math.round(esperaMs / 1000)}s`);
             await dormir(esperaMs);
         }
     }
