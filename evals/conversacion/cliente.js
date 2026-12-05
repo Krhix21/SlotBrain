@@ -207,8 +207,7 @@ function chequearLogica({ paso, respuesta, tags, memoriaConv }) {
 }
 
 async function juzgar({ empresaNombre, mensajeCliente, respuestaBot, respuestaAnterior }) {
-    const Groq = require('groq-sdk');
-    const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+    const groq = require(path.join(__dirname, '..', '..', 'llm')).crearClienteLLM();
     try {
         const r = await groq.chat.completions.create({
             model: MODELO,

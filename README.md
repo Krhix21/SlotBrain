@@ -5,7 +5,7 @@ Agenda, mueve, cancela y recuerda citas hablando con los clientes, y además
 ayuda al dueño y a su equipo a operar el día desde el mismo número.
 
 Multi-empresa y multi-profesional desde un solo despliegue · Meta WhatsApp
-Cloud API · Groq · Supabase · Google Calendar opcional.
+Cloud API · cualquier LLM (configurable en `llm.js`) · Supabase · Google Calendar opcional.
 
 ---
 
@@ -18,7 +18,7 @@ Cloud API · Groq · Supabase · Google Calendar opcional.
   confirmada) o NO (el bot ofrece reagendar).
 - ⏳ **Lista de espera:** si la hora que quiere está ocupada y se libera, el
   primero de la lista recibe la oferta por WhatsApp con una ventana corta.
-- 🎙️ **Notas de voz:** entiende audios (Groq Whisper) y responde con la voz
+- 🎙️ **Notas de voz:** entiende audios (transcripción con Whisper) y responde con la voz
   clonada del negocio (Qwen3-TTS en Modal).
 - 🧠 **Memoria:** recuerda el nombre del cliente, su último servicio y su último profesional.
 - 🙋 **Paso a una persona:** si el cliente pide hablar con alguien, avisa al
@@ -78,8 +78,8 @@ varias empresas.
 
 ## Inicio rápido
 
-**Requisitos:** Node 18+ (probado en 22), un proyecto de Supabase, una cuenta
-de Groq. Para producción, además una app de Meta con WhatsApp y,
+**Requisitos:** Node 18+ (probado en 22), un proyecto de Supabase y una clave
+de un proveedor de LLM. Para producción, además una app de Meta con WhatsApp y,
 opcionalmente, Google Cloud con la API de Calendar.
 
 ```bash
@@ -117,12 +117,20 @@ propietario o staff (o el del profesional en su ficha).
 
 ## Configuración
 
+### Modelo de lenguaje
+
+El proveedor y el modelo se configuran en un solo lugar: `llm.js`. El bot,
+la transcripción de voz y los evals toman de ahí la clave (`LLM_API_KEY`) y el
+modelo (`LLM_MODELO`). Para cambiar de proveedor se modifica solo
+`crearClienteLLM` en ese archivo, y los evals dicen si el nuevo modelo
+funciona igual de bien.
+
 ### Variables de entorno
 
 | Variable | Para qué |
 |---|---|
-| `GROQ_API_KEY` | Modelo de lenguaje y transcripción de voz |
-| `LLM_MODELO` | *(opcional)* Cambia el modelo. Por defecto `openai/gpt-oss-120b` |
+| `LLM_API_KEY` | Clave del proveedor del modelo de lenguaje (también transcribe las notas de voz) |
+| `LLM_MODELO` | *(opcional)* Modelo de chat. Por defecto `openai/gpt-oss-120b` |
 | `SUPABASE_URL` / `SUPABASE_KEY` | Base de datos |
 | `META_VERIFY_TOKEN` | Lo eliges tú; debe coincidir con el de Meta |
 | `META_APP_SECRET` | Verifica la firma de cada webhook |
@@ -151,22 +159,9 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 ### Base de datos
 
-- **Base nueva:** ejecuta `supabase-schema.sql` y luego las migraciones que
-  falten.
-- **Base existente:** ejecuta en orden `supabase-migracion-v2.sql` …
-  `supabase-migracion-v12-lista-espera.sql`. Son idempotentes y crean copias
-  `_bak_*` antes de modificar datos.
-
-| Migración | Agrega |
-|---|---|
-| v2–v3 | Llaves, índices, `numeros_bot`, `bloqueos`, `conversaciones`, deduplicación de webhooks |
-| v4 | Usuarios y sesiones del panel (multi-empresa) |
-| v5 | Marca, nicho y notificaciones por empresa |
-| v6–v8 | Token por número, modo WABA, plantillas de WhatsApp |
-| v9 | Agente dueño, identidad BSUID, auditoría |
-| v10 | Voz por empresa |
-| v11 | Estilo conversacional y memoria de clientes |
-| v12 | Lista de espera |
+En el SQL Editor de Supabase ejecuta `supabase-schema.sql` y después los
+archivos `supabase-migracion-*.sql` en orden numérico. Se pueden volver a
+ejecutar sin romper nada.
 
 ### Zona horaria
 

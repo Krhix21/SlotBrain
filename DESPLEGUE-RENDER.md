@@ -7,22 +7,15 @@ compilación, ni disco que montar. Todo el estado vive en Supabase.
 
 - Cuenta en Render y el repositorio en GitHub
 - Proyecto de Supabase con la base migrada
-- Cuenta de Groq (`GROQ_API_KEY`)
+- Clave de un proveedor de LLM (`LLM_API_KEY`, ver `llm.js`)
 - App de Meta con WhatsApp Cloud API
 - *(Opcional)* Google Cloud con la API de Calendar, si usarás `GOOGLE_CALENDAR_ON=true`
 - *(Opcional)* Endpoint de voz en Modal, si quieres responder notas de voz con voz clonada
 
 ## 1. Base de datos
 
-En el SQL Editor de Supabase:
-
-- **Base nueva:** ejecuta `supabase-schema.sql` y después las migraciones
-  que falten.
-- **Base existente:** ejecuta en orden las migraciones pendientes, de
-  `supabase-migracion-v2.sql` a `supabase-migracion-v12-lista-espera.sql`.
-  Son idempotentes: ejecutar una que ya estaba aplicada no rompe nada.
-
-El README tiene la tabla de qué agrega cada migración.
+En el SQL Editor de Supabase ejecuta `supabase-schema.sql` y después los archivos `supabase-migracion-*.sql`
+en orden numérico. Se pueden volver a ejecutar sin romper nada.
 
 ## 2. Antes de desplegar
 
@@ -49,8 +42,9 @@ contenedor; para este proyecto el servicio Node nativo de Render es más simple.
 ## 4. Variables de entorno
 
 ```
-# IA
-GROQ_API_KEY=
+# Modelo de lenguaje (LLM)
+LLM_API_KEY=
+LLM_MODELO=
 
 # Base de datos
 SUPABASE_URL=

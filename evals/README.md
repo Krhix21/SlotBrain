@@ -4,7 +4,7 @@ Ninguna prueba pasa por Meta. Las de conversación llaman directo a
 `procesarMensajeWhatsapp` (la función del webhook) e interceptan el envío a
 WhatsApp.
 
-| Carpeta | Qué prueba | Modelo (Groq) | Base de datos | Comando |
+| Carpeta | Qué prueba | Usa el LLM | Base de datos | Comando |
 |---|---|---|---|---|
 | `unitarios/` | Reglas del código: permisos del trabajador, confirmaciones, auditoría, escapes XSS, errores de Meta, límite de login | No | Falsa, en memoria | `npm test` |
 | `modelo-dueno/` | ¿El modelo elige la tool y los argumentos correctos en modo dueño? 20 casos | Sí | No | `npm run eval:modelo-dueno -- --repetir 3` |

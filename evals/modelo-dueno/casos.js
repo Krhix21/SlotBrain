@@ -54,6 +54,10 @@ const m = {
         },
         { desc: `contiene ${textos.join(' | ')}` }
     ),
+    unaDe: (isos, alias = []) => Object.assign(
+        v => isos.includes(v) || alias.includes(String(v ?? '').toLowerCase()),
+        { desc: `fecha ${isos.join(' o ')}` }
+    ),
     igual: x => Object.assign(v => v === x, { desc: `= ${JSON.stringify(x)}` }),
     ausente: () => Object.assign(v => v === undefined || v === null || v === '', { desc: 'omitido' }),
     digitos: d => Object.assign(v => String(v ?? '').replace(/\D/g, '').endsWith(d), { desc: `teléfono …${d}` })
@@ -92,7 +96,15 @@ module.exports = [
     {
         id: 'agenda-viernes', categoria: 'fechas', rol: PROPIETARIO,
         mensaje: '¿qué hay para el viernes?',
-        espera: { tool: 'ver_agenda', args: { fecha: m.fecha(proximo('vie')) } }
+        // Si hoy es viernes, "el viernes" puede ser hoy o el de la próxima semana.
+        espera: {
+            tool: 'ver_agenda',
+            args: {
+                fecha: proximo('vie') === HOY
+                    ? m.unaDe([HOY, sumarDias(HOY, 7)], ['hoy'])
+                    : m.fecha(proximo('vie'))
+            }
+        }
     },
     {
         id: 'agenda-profesional', categoria: 'consultar', rol: PROPIETARIO,

@@ -1,6 +1,6 @@
 require('dotenv').config();
-const Groq = require('groq-sdk');
 const { createClient } = require('@supabase/supabase-js');
+const { crearClienteLLM, apiKeyLLM } = require('./llm');
 
 const { enviarMensajeTexto, marcarComoLeido, esBsuid } = require('./whatsappCloud');
 const voz = require('./voz');
@@ -26,7 +26,7 @@ const {
 } = require('./tiempo');
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+const groq = crearClienteLLM();
 
 // Una reserva pendiente ("¿te la agendo?") caduca a los 30 minutos.
 const TTL_PENDING_MS = 30 * 60 * 1000;
@@ -1563,8 +1563,8 @@ async function iniciar() {
         console.error('❌ Faltan SUPABASE_URL o SUPABASE_KEY.');
         return;
     }
-    if (!process.env.GROQ_API_KEY) {
-        console.error('❌ Falta GROQ_API_KEY.');
+    if (!apiKeyLLM()) {
+        console.error('❌ Falta LLM_API_KEY (clave del modelo de lenguaje).');
         return;
     }
 

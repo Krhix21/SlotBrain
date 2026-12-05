@@ -21,9 +21,8 @@ require('dotenv').config();
 
 const fs = require('fs');
 const path = require('path');
-const Groq = require('groq-sdk');
 
-const { MODELO } = require('../../llm');
+const { MODELO, apiKeyLLM, crearClienteLLM } = require('../../llm');
 const agenteDueno = require('../../agenteDueno');
 const casos = require('./casos');
 
@@ -36,12 +35,12 @@ const opcion = (nombre, porDefecto) => {
 const REPETIR = Math.max(1, Number(opcion('repetir', 1)));
 const SOLO = opcion('solo', null);
 
-if (!process.env.GROQ_API_KEY) {
-    console.error('Falta GROQ_API_KEY en .env');
+if (!apiKeyLLM()) {
+    console.error('Falta LLM_API_KEY en .env');
     process.exit(1);
 }
 
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY, maxRetries: 0 });
+const groq = crearClienteLLM({ maxRetries: 0 });
 const EMPRESA = { id: 'eval', nombre: 'Barbería Demo', zona_horaria: casos.ZONA };
 
 const esperar = ms => new Promise(r => setTimeout(r, ms));

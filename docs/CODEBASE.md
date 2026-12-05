@@ -7,12 +7,12 @@
 
 Bot/agente de WhatsApp (Meta **Cloud API**) que:
 
-1. **Modo cliente:** agenda citas con LLM (Groq `openai/gpt-oss-120b`) + Google Calendar.
+1. **Modo cliente:** agenda citas con LLM (configurable en `llm.js`) + Google Calendar.
 2. **Modo dueno/staff:** el propietario o staff escribe al mismo numero del negocio y opera la agenda (ver citas, marcar estados, bloqueos).
 
 Multi-empresa y multi-nicho en un solo despliegue. Deploys: Render.
 
-Stack: Node 18+, Express, `@supabase/supabase-js`, `googleapis`, `groq-sdk`, `dotenv`. Sin TypeScript.
+Stack: Node 18+, Express, `@supabase/supabase-js`, `googleapis`, cliente LLM (`llm.js`), `dotenv`. Sin TypeScript.
 
 ## 2. Flujo de un mensaje
 
@@ -84,7 +84,7 @@ El numero de WhatsApp identifica a la **empresa** (`numeros_bot`).
 
 ```bash
 npm install && cp .env.example .env
-# migraciones: v2...v9 segun base
+# base: supabase-schema.sql + supabase-migracion-*.sql en orden
 npm start
 ```
 
