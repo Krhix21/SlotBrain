@@ -1,9 +1,0 @@
-2026-12-05T05:25:26.742Z [default c1] Cliente agenda por primera vez: OK (1 hechas)
-2026-12-05T05:26:06.189Z [default c1] Cliente pregunta precio y elige hora concreta: OK (2 hechas)
-2026-12-05T05:26:10.924Z [default c1] Cliente confuso que no da detalles: OK (3 hechas)
-2026-12-05T05:26:35.199Z [default c1] Cliente pide un servicio que no existe: OK (4 hechas)
-2026-12-05T05:26:48.278Z [default c1] Cliente pide fecha pasada y luego cancela: OK (5 hechas)
-2026-12-05T05:27:11.879Z [default c1] Cliente que reprograma su cita: OK (6 hechas)
-2026-12-05T05:27:34.904Z [default c1] Cliente pide hora ocupada y entra a la lista de espera: OK (7 hechas)
-2026-12-05T05:27:34.905Z Prueba lista de espera: inicio
-2026-12-05T05:27:43.337Z Prueba lista de espera: OK
